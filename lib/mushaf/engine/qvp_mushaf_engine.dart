@@ -156,6 +156,7 @@ class _QvpPageHandle implements MushafPageHandle {
           padSide: spec.padSide,
           lineSpacing: 1,
           fillHeight: spec.fillHeight,
+          surahFrames: false,
         ),
         paper: spec.paper,
         defaultInk: spec.ink,

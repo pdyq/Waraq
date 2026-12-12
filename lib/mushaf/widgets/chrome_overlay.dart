@@ -25,7 +25,8 @@ class ChromeOverlay extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final info = ref.watch(pageInfoProvider(pages.first));
     final surah = info.surah == null ? null : surahMeta(info.surah!);
-    final textColor = Colors.white.withValues(alpha: 0.94);
+    final ink = _inkColor(palette.ink);
+    final textColor = ink.withValues(alpha: 0.9);
 
     return IgnorePointer(
       ignoring: !visible,
@@ -36,7 +37,6 @@ class ChromeOverlay extends ConsumerWidget {
         child: Column(
           children: [
             _Bar(
-              palette: palette,
               edge: _BarEdge.top,
               child: Row(
                 children: [
@@ -56,7 +56,6 @@ class ChromeOverlay extends ConsumerWidget {
                             color: textColor,
                             fontSize: 20,
                             height: 1.2,
-                            fontFamily: 'UthmanicHafs',
                           ),
                           textDirection: TextDirection.rtl,
                         ),
@@ -95,7 +94,6 @@ class ChromeOverlay extends ConsumerWidget {
             ),
             const Spacer(),
             _Bar(
-              palette: palette,
               edge: _BarEdge.bottom,
               child: Row(
                 children: [
@@ -173,31 +171,22 @@ enum _BarEdge { top, bottom }
 
 class _Bar extends StatelessWidget {
   const _Bar({
-    required this.palette,
     required this.edge,
     required this.child,
   });
 
-  final MushafPalette palette;
   final _BarEdge edge;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final isTop = edge == _BarEdge.top;
-    return Container(
+    return Padding(
       padding: EdgeInsets.only(
         top: isTop ? 4 : 2,
         bottom: isTop ? 2 : 4,
         left: 4,
         right: 4,
-      ),
-      decoration: BoxDecoration(
-        color: palette.chromeSurface,
-        borderRadius: BorderRadius.vertical(
-          top: isTop ? const Radius.circular(14) : Radius.zero,
-          bottom: isTop ? Radius.zero : const Radius.circular(14),
-        ),
       ),
       child: SafeArea(
         top: isTop,
@@ -206,4 +195,10 @@ class _Bar extends StatelessWidget {
       ),
     );
   }
+}
+
+Color _inkColor(String hex) {
+  final cleaned = hex.replaceFirst('#', '');
+  final value = int.parse(cleaned, radix: 16);
+  return Color(cleaned.length == 8 ? value : 0xFF000000 | value);
 }
