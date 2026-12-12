@@ -129,18 +129,17 @@ class _QvpPageHandle implements MushafPageHandle {
   final List<int> _highlights = [];
   List<AyahRef>? _ayahs;
   QvpViewController? _controller;
-  bool _scaleNormalized = false;
+  Size? _normalizedViewport;
 
   QvpViewController get controller => _controller ??= QvpViewController();
 
   void _normalizeScale() {
     if (page.isDisposed) return;
     final layout = page.currentLayout;
-    if (layout == null) {
-      _scaleNormalized = false;
-      return;
-    }
+    if (layout == null) return;
     final ctl = controller;
+    if (ctl.viewport == _normalizedViewport) return;
+    _normalizedViewport = ctl.viewport;
     var minX = double.infinity;
     var maxX = -double.infinity;
     for (final word in page.words) {
@@ -174,10 +173,7 @@ class _QvpPageHandle implements MushafPageHandle {
     AyahHitCallback? onAyahLongPress,
     VoidCallback? onTap,
   }) {
-    if (!_scaleNormalized) {
-      _scaleNormalized = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _normalizeScale());
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _normalizeScale());
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onLongPressStart: (details) {
