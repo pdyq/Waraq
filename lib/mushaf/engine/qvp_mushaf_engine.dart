@@ -160,6 +160,7 @@ class _QvpPageHandle implements MushafPageHandle {
         ),
         paper: spec.paper,
         defaultInk: spec.ink,
+        paperShadow: false,
         selectionEnabled: false,
         onWordTap: (word, hit) => onTap?.call(),
         onDecorationTap: (decoration, hit) => onTap?.call(),
