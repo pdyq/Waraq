@@ -57,6 +57,21 @@ void main() {
     });
   });
 
+  group('useSpreadFor', () {
+    test('phone portrait is single page', () {
+      expect(useSpreadFor(402, 874), isFalse);
+      expect(useSpreadFor(430, 932), isFalse);
+    });
+
+    test('phone landscape is a spread', () {
+      expect(useSpreadFor(874, 402), isTrue);
+    });
+
+    test('tablet portrait is a spread', () {
+      expect(useSpreadFor(834, 1112), isTrue);
+    });
+  });
+
   test('neighbouring page helpers clamp', () {
     expect(nextPageNumber(1), 2);
     expect(nextPageNumber(604), 604);

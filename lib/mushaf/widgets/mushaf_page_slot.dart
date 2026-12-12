@@ -123,6 +123,7 @@ class _PageBodyState extends State<_PageBody> {
       label: 'Mushaf page ${widget.handle.pageNumber}',
       child: ClipRect(
         child: Stack(
+          fit: StackFit.expand,
           children: [
             Positioned.fill(
               child: widget.handle.buildView(

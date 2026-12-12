@@ -20,25 +20,37 @@ class MushafScreen extends ConsumerStatefulWidget {
 }
 
 class _MushafScreenState extends ConsumerState<MushafScreen> {
-  late final PageController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    final page = ref.read(readerProvider).page;
-    _controller = PageController(initialPage: spreadIndexForPage(page));
-  }
+  PageController? _controller;
+  bool? _spreadMode;
 
   @override
   void dispose() {
-    _controller.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
+  PageController _controllerFor(bool spreadMode, int page) {
+    final existing = _controller;
+    if (existing != null && _spreadMode == spreadMode) return existing;
+    final index = spreadMode ? spreadIndexForPage(page) : page - 1;
+    final controller = PageController(initialPage: index);
+    _spreadMode = spreadMode;
+    _controller = controller;
+    if (existing != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => existing.dispose());
+    }
+    return controller;
+  }
+
+  int _indexOf(int page) => _spreadMode == true
+      ? spreadIndexForPage(page)
+      : page.clamp(1, kMadaniPageCount) - 1;
+
   void _animateToPage(int page) {
-    if (!_controller.hasClients) return;
-    _controller.animateToPage(
-      spreadIndexForPage(page),
+    final controller = _controller;
+    if (controller == null || !controller.hasClients) return;
+    controller.animateToPage(
+      _indexOf(page),
       duration: const Duration(milliseconds: 280),
       curve: Curves.easeOutCubic,
     );
@@ -63,20 +75,34 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
         loading: () => const _BootScreen(),
         error: (error, stack) => _BootError(error: error),
         data: (_) => SafeArea(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return PageView.builder(
-                      controller: _controller,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final spreadMode = useSpreadFor(
+                constraints.maxWidth,
+                constraints.maxHeight,
+              );
+              final controller = _controllerFor(spreadMode, reader.page);
+              final displayPages =
+                  spreadMode ? pagesForSpreadIndex(reader.spreadIndex) : [reader.page];
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: PageView.builder(
+                      controller: controller,
                       reverse: true,
-                      itemCount: spreadCount(),
+                      itemCount:
+                          spreadMode ? spreadCount() : kMadaniPageCount,
                       onPageChanged: (index) => ref
                           .read(readerProvider.notifier)
-                          .setPage(firstPageOfSpreadIndex(index)),
+                          .setPage(
+                            spreadMode
+                                ? firstPageOfSpreadIndex(index)
+                                : index + 1,
+                          ),
                       itemBuilder: (context, index) {
-                        final pages = pagesForSpreadIndex(index);
+                        final pages = spreadMode
+                            ? pagesForSpreadIndex(index)
+                            : [index + 1];
                         return _SpreadView(
                           pages: pages,
                           palette: palette,
@@ -87,20 +113,20 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                           onAyahLongPress: (hit) => _openAyah(hit),
                         );
                       },
-                    );
-                  },
-                ),
-              ),
-              ChromeOverlay(
-                palette: palette,
-                visible: reader.chromeVisible,
-                pages: pagesForSpreadIndex(reader.spreadIndex),
-              ),
-              const Align(
-                alignment: Alignment.bottomCenter,
-                child: MiniPlayer(),
-              ),
-            ],
+                    ),
+                  ),
+                  ChromeOverlay(
+                    palette: palette,
+                    visible: reader.chromeVisible,
+                    pages: displayPages,
+                  ),
+                  const Align(
+                    alignment: Alignment.bottomCenter,
+                    child: MiniPlayer(),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
