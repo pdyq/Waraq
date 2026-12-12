@@ -1,0 +1,54 @@
+# Flutter and Dart
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+*.iml
+.idea/
+
+# FVM
+.fvm/
+.fvmrc.lock
+
+# Generated localizations
+lib/l10n/app_localizations*.dart
+
+# iOS
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+ios/Flutter/Generated.xcconfig
+ios/Flutter/ephemeral/
+ios/Runner/GeneratedPluginRegistrant.*
+
+# Android
+android/.gradle/
+android/local.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+android/.kotlin/
+
+# Misc
+.DS_Store
+*.log
+.env
+.env.*
+!.env.example
+
+# Local caches
+.cache/
+
+# Worker
+worker/node_modules/
+worker/.dev.vars
+worker/.wrangler/
+worker/dist/
+
+# Page data and generated index (fetched by tool/fetch_pages.sh)
+assets/qvp/pages/
+assets/qvp/atlas.qva
+assets/qvp/search_index.json
+assets/qvp/VERSION.json
