@@ -20,6 +20,10 @@ jobs:
         run: flutter gen-l10n
       - name: Analyze
         run: flutter analyze
+      - name: Fetch mushaf pages
+        run: ./tool/fetch_pages.sh
+      - name: Build search index
+        run: dart run tool/build_search_index.dart
       - name: Test
         run: flutter test
 

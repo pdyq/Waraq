@@ -31,6 +31,11 @@ android/app/profile/
 android/app/release/
 android/.kotlin/
 
+# Signing (never commit)
+android/key.properties
+*.jks
+*.keystore
+
 # Misc
 .DS_Store
 *.log
