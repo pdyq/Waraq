@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:qvp_flutter/qvp_flutter.dart';
 
 import '../../core/refs.dart';
+import '../zoom_normalize.dart';
 import 'mushaf_engine.dart';
 
 class QvpMushafEngine implements MushafEngine {
@@ -125,6 +128,35 @@ class _QvpPageHandle implements MushafPageHandle {
   final QvpPage page;
   final List<int> _highlights = [];
   List<AyahRef>? _ayahs;
+  QvpViewController? _controller;
+  bool _scaleNormalized = false;
+
+  QvpViewController get controller => _controller ??= QvpViewController();
+
+  void _normalizeScale() {
+    if (page.isDisposed) return;
+    final layout = page.currentLayout;
+    if (layout == null) {
+      _scaleNormalized = false;
+      return;
+    }
+    final ctl = controller;
+    var minX = double.infinity;
+    var maxX = -double.infinity;
+    for (final word in page.words) {
+      minX = math.min(minX, word.x0);
+      maxX = math.max(maxX, word.x1);
+    }
+    final inkWidth = maxX > minX ? (maxX - minX) * layout.scale : 0.0;
+    final factor = normalizeZoomFactor(
+      lineSpacing: layout.lineSpacing,
+      inkWidth: inkWidth,
+      viewportWidth: ctl.viewport.width,
+    );
+    if (factor <= 1) return;
+    final centerY = (layout.slots.first.$1 + layout.slots.last.$2) / 2;
+    ctl.zoomBy(factor, around: Offset(ctl.viewport.width / 2, centerY));
+  }
 
   @override
   bool get isReady => !page.isDisposed;
@@ -142,6 +174,10 @@ class _QvpPageHandle implements MushafPageHandle {
     AyahHitCallback? onAyahLongPress,
     VoidCallback? onTap,
   }) {
+    if (!_scaleNormalized) {
+      _scaleNormalized = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _normalizeScale());
+    }
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onLongPressStart: (details) {
@@ -150,6 +186,7 @@ class _QvpPageHandle implements MushafPageHandle {
       },
       child: QvpPageView(
         page: page,
+        controller: controller,
         layout: QvpViewLayout(
           padTop: spec.padTop,
           padBottom: spec.padBottom,
