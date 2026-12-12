@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -132,8 +130,6 @@ class ReaderController extends StateNotifier<ReaderState> {
   ReaderController(this.ref) : super(const ReaderState());
 
   final Ref ref;
-  Timer? _hideTimer;
-  static const Duration autoHide = Duration(seconds: 4);
 
   void restore() {
     final saved = ref.read(positionRepositoryProvider).load();
@@ -165,29 +161,20 @@ class ReaderController extends StateNotifier<ReaderState> {
 
   void showChrome() {
     state = state.copyWith(chromeVisible: true);
-    _hideTimer?.cancel();
-    _hideTimer = Timer(autoHide, hideChrome);
   }
 
   void hideChrome() {
-    _hideTimer?.cancel();
     state = state.copyWith(chromeVisible: false);
   }
 
   void selectAyah(AyahRef ayah) {
     state = state.copyWith(activeAyah: ayah, chromeVisible: false);
-    _hideTimer?.cancel();
   }
 
   void clearAyah() {
     state = state.copyWith(clearAyah: true);
   }
 
-  @override
-  void dispose() {
-    _hideTimer?.cancel();
-    super.dispose();
-  }
 }
 
 final downloadManagerProvider = Provider<DownloadManager>((ref) {

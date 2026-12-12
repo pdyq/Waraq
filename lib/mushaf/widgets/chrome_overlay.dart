@@ -193,15 +193,10 @@ class _Bar extends StatelessWidget {
         right: 4,
       ),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: isTop ? Alignment.topCenter : Alignment.bottomCenter,
-          end: isTop ? Alignment.bottomCenter : Alignment.topCenter,
-          colors: [
-            palette.chromeSurface,
-            palette.chromeSurface.withValues(alpha: 0.92),
-            palette.chromeSurface.withValues(alpha: 0),
-          ],
-          stops: const [0, 0.72, 1],
+        color: palette.chromeSurface,
+        borderRadius: BorderRadius.vertical(
+          top: isTop ? const Radius.circular(14) : Radius.zero,
+          bottom: isTop ? Radius.zero : const Radius.circular(14),
         ),
       ),
       child: SafeArea(

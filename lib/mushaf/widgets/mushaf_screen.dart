@@ -161,9 +161,9 @@ class _SpreadView extends StatelessWidget {
     final size = MediaQuery.sizeOf(context);
     final isSpread = pages.length == 2;
     final spec = MushafViewSpec(
-      padTop: size.height * 0.055,
-      padBottom: size.height * 0.045,
-      padSide: isSpread ? 10 : size.width * 0.035,
+      padTop: size.height * 0.012,
+      padBottom: size.height * 0.012,
+      padSide: isSpread ? 6 : size.width * 0.03,
       fillHeight: true,
       paper: palette.paper,
       ink: palette.ink,

@@ -1,5 +1,3 @@
-import 'dart:collection';
-
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:qvp_flutter/qvp_flutter.dart';
@@ -11,8 +9,7 @@ class QvpMushafEngine implements MushafEngine {
   QvpEngine? _engine;
   QvpAtlas? _atlasHandle;
   late final MushafAtlas _atlas = _QvpAtlas(this);
-  final LinkedHashMap<int, _QvpPageHandle> _pages = LinkedHashMap();
-  static const int _maxOpenPages = 6;
+  final Map<int, _QvpPageHandle> _pages = {};
 
   @override
   MushafAtlas get atlas => _atlas;
@@ -28,11 +25,8 @@ class QvpMushafEngine implements MushafEngine {
 
   @override
   Future<MushafPageHandle> loadPage(int page) async {
-    final cached = _pages.remove(page);
-    if (cached != null) {
-      _pages[page] = cached;
-      return cached;
-    }
+    final cached = _pages[page];
+    if (cached != null) return cached;
     await init();
     final bytes = await _pageBytes(page);
     final handle = _QvpPageHandle(
@@ -40,10 +34,6 @@ class QvpMushafEngine implements MushafEngine {
       page: _engine!.loadPage(bytes),
     );
     _pages[page] = handle;
-    while (_pages.length > _maxOpenPages) {
-      final oldest = _pages.keys.first;
-      _pages.remove(oldest)?.dispose();
-    }
     return handle;
   }
 
