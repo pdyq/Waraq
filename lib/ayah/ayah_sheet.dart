@@ -60,7 +60,6 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
   AyahRef? _pendingTarget;
   final Set<String> _prefetching = {};
   double _dragDx = 0;
-  bool _slideForward = true;
 
   @override
   void initState() {
@@ -157,7 +156,6 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
     if (!mounted || seq != _navSeq) return;
     _pendingTarget = null;
     setState(() {
-      _slideForward = forward;
       _ayah = target;
       _content = content;
       _error = error;
@@ -282,39 +280,9 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
             ),
           ),
         Expanded(
-          child: ClipRect(
-            child: AnimatedSwitcher(
-              duration: reduceMotionOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 280),
-              switchInCurve: Curves.easeOutCubic,
-              switchOutCurve: Curves.easeInCubic,
-              layoutBuilder: (currentChild, previousChildren) => Stack(
-                fit: StackFit.expand,
-                children: [
-                  ...previousChildren,
-                  if (currentChild != null) currentChild,
-                ],
-              ),
-              transitionBuilder: (child, animation) {
-                final incoming =
-                    child.key == ValueKey('sheet-page-${_ayah.key}');
-                final begin = incoming
-                    ? Offset(_slideForward ? -0.28 : 0.28, 0)
-                    : Offset(_slideForward ? 0.28 : -0.28, 0);
-                return SlideTransition(
-                  position: Tween<Offset>(
-                    begin: begin,
-                    end: Offset.zero,
-                  ).animate(animation),
-                  child: child,
-                );
-              },
-              child: KeyedSubtree(
-                key: ValueKey('sheet-page-${_ayah.key}'),
-                child: content,
-              ),
-            ),
+          child: KeyedSubtree(
+            key: ValueKey('sheet-page-${_ayah.key}'),
+            child: content,
           ),
         ),
       ],
