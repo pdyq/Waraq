@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart' show CupertinoButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -54,6 +56,9 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
   bool _words = false;
   late AyahRef _ayah;
   int _loadSeq = 0;
+  int _navSeq = 0;
+  AyahRef? _pendingTarget;
+  final Set<String> _prefetching = {};
   double _dragDx = 0;
   bool _slideForward = true;
 
@@ -62,6 +67,7 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
     super.initState();
     _ayah = widget.ayah;
     _load();
+    _prefetchNeighbors();
   }
 
   Future<void> _load() async {
@@ -70,7 +76,7 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
     final seq = ++_loadSeq;
     final key = _ayah.key;
     setState(() {
-      _loading = true;
+      _loading = _content == null;
       _error = null;
     });
     try {
@@ -85,6 +91,7 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
         _content = content;
         _loading = false;
       });
+      _prefetchNeighbors();
     } on Object catch (error) {
       if (!mounted || seq != _loadSeq) return;
       setState(() {
@@ -94,27 +101,70 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
     }
   }
 
+  Future<void> _prefetchNeighbors() async {
+    final settings = ref.read(settingsProvider);
+    final repository = ref.read(contentRepositoryProvider);
+    for (final target in [nextAyahRef(_ayah), previousAyahRef(_ayah)]) {
+      if (target == null) continue;
+      final key = target.key;
+      if (_prefetching.contains(key)) continue;
+      _prefetching.add(key);
+      unawaited(
+        repository
+            .ayah(
+              key,
+              translationEdition: settings.translationEdition,
+              tafsirEdition: settings.tafsirEditionFor(settings.uiLanguage),
+              language: settings.wordsLanguage,
+            )
+            .then<void>((_) {}, onError: (Object _) {})
+            .whenComplete(() => _prefetching.remove(key)),
+      );
+    }
+  }
+
   void _onHorizontalDragUpdate(DragUpdateDetails details) {
     _dragDx += details.primaryDelta ?? 0;
   }
 
-  void _onHorizontalDragEnd(DragEndDetails details) {
+  Future<void> _onHorizontalDragEnd(DragEndDetails details) async {
     final velocity = details.primaryVelocity ?? 0;
     final dx = _dragDx;
     _dragDx = 0;
     if (velocity.abs() < 250 && dx.abs() < 48) return;
     final forward = velocity.abs() >= 250 ? velocity > 0 : dx > 0;
-    final target = forward ? nextAyahRef(_ayah) : previousAyahRef(_ayah);
+    final base = _pendingTarget ?? _ayah;
+    final target = forward ? nextAyahRef(base) : previousAyahRef(base);
     if (target == null) return;
     HapticFeedback.selectionClick();
+    final seq = ++_navSeq;
+    _loadSeq++;
+    _pendingTarget = target;
+    final settings = ref.read(settingsProvider);
+    final repository = ref.read(contentRepositoryProvider);
+    AyahContent? content;
+    Object? error;
+    try {
+      content = await repository.ayah(
+        target.key,
+        translationEdition: settings.translationEdition,
+        tafsirEdition: settings.tafsirEditionFor(settings.uiLanguage),
+        language: settings.wordsLanguage,
+      );
+    } on Object catch (err) {
+      error = err;
+    }
+    if (!mounted || seq != _navSeq) return;
+    _pendingTarget = null;
     setState(() {
       _slideForward = forward;
       _ayah = target;
-      _content = null;
-      _error = null;
+      _content = content;
+      _error = error;
+      _loading = false;
       _words = false;
     });
-    _load();
+    _prefetchNeighbors();
   }
 
   Future<void> _play() async {
