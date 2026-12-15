@@ -25,7 +25,7 @@ class SyncService {
   final QfClient client;
 
   static const String resources =
-      'translations:131;tafsirs:91;tafsirs:169;word_by_word_translations:60;chapter_recitations:7';
+      'translations:20;tafsirs:91;tafsirs:169;word_by_word_translations:59;chapter_recitations:7';
 
   DateTime? lastSync() {
     final rows = db.db.select(

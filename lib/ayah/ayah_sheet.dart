@@ -1,42 +1,47 @@
+import 'package:flutter/cupertino.dart' show CupertinoButton;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:just_audio/just_audio.dart';
 
+import '../app/adaptive.dart';
+import '../app/adaptive_menu.dart';
+import '../app/app_icons.dart';
+import '../app/edition_select.dart';
+import '../app/labels.dart';
 import '../app/providers.dart';
+import '../mushaf/widgets/gesture_hint.dart';
+import '../app/theme.dart';
+import '../content/grammar.dart';
 import '../content/models.dart';
+import '../content/plain_text.dart';
+import '../content/tajweed.dart';
+import '../content/wbw_languages.dart';
+import '../content/wbw_words.dart';
 import '../core/quran_meta.dart';
 import '../core/refs.dart';
 import '../data/settings.dart';
 import '../l10n/app_localizations.dart';
+import 'coloured_word.dart';
+import 'grammar_colors.dart';
+import 'tajweed_colors.dart';
+import 'tajweed_text.dart';
 
 Future<void> showAyahSheet(
   BuildContext context,
   WidgetRef ref,
   AyahRef ayah,
 ) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    builder: (context) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.56,
-      minChildSize: 0.34,
-      maxChildSize: 0.94,
-      builder: (context, controller) => _AyahSheet(
-        ayah: ayah,
-        scrollController: controller,
-      ),
-    ),
+  return showAdaptiveSheet<void>(
+    context,
+    heightFactor: 0.9,
+    builder: (context) => _AyahSheet(ayah: ayah),
   );
 }
 
 class _AyahSheet extends ConsumerStatefulWidget {
-  const _AyahSheet({required this.ayah, required this.scrollController});
+  const _AyahSheet({required this.ayah});
 
   final AyahRef ayah;
-  final ScrollController scrollController;
 
   @override
   ConsumerState<_AyahSheet> createState() => _AyahSheetState();
@@ -46,41 +51,42 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
   AyahContent? _content;
   Object? _error;
   bool _loading = true;
-  final AudioPlayer _wordPlayer = AudioPlayer();
+  bool _words = false;
+  late AyahRef _ayah;
+  int _loadSeq = 0;
+  double _dragDx = 0;
+  bool _slideForward = true;
 
   @override
   void initState() {
     super.initState();
+    _ayah = widget.ayah;
     _load();
-  }
-
-  @override
-  void dispose() {
-    _wordPlayer.dispose();
-    super.dispose();
   }
 
   Future<void> _load() async {
     final settings = ref.read(settingsProvider);
     final repository = ref.read(contentRepositoryProvider);
+    final seq = ++_loadSeq;
+    final key = _ayah.key;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final content = await repository.ayah(
-        widget.ayah.key,
+        key,
         translationEdition: settings.translationEdition,
         tafsirEdition: settings.tafsirEditionFor(settings.uiLanguage),
-        language: settings.uiLanguage,
+        language: settings.wordsLanguage,
       );
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _content = content;
         _loading = false;
       });
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted || seq != _loadSeq) return;
       setState(() {
         _error = error;
         _loading = false;
@@ -88,134 +94,697 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
     }
   }
 
+  void _onHorizontalDragUpdate(DragUpdateDetails details) {
+    _dragDx += details.primaryDelta ?? 0;
+  }
+
+  void _onHorizontalDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    final dx = _dragDx;
+    _dragDx = 0;
+    if (velocity.abs() < 250 && dx.abs() < 48) return;
+    final forward = velocity.abs() >= 250 ? velocity > 0 : dx > 0;
+    final target = forward ? nextAyahRef(_ayah) : previousAyahRef(_ayah);
+    if (target == null) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _slideForward = forward;
+      _ayah = target;
+      _content = null;
+      _error = null;
+      _words = false;
+    });
+    _load();
+  }
+
   Future<void> _play() async {
     final settings = ref.read(settingsProvider);
     await ref.read(audioControllerProvider).playAyah(
-          widget.ayah.surah,
-          widget.ayah.ayah,
+          _ayah.surah,
+          _ayah.ayah,
           reciter: settings.reciter,
         );
+  }
+
+  void _toggleBookmark() {
+    HapticFeedback.selectionClick();
+    int? page;
+    try {
+      page = ref.read(mushafEngineProvider).atlas.pageOfAyah(_ayah);
+    } on Object {
+      page = null;
+    }
+    page ??= ref
+        .read(contentRepositoryProvider)
+        .pageOfAyah(_ayah.key);
+    if (page == null) return;
+    ref.read(bookmarksProvider.notifier).toggle(_ayah, page: page);
+  }
+
+  Future<void> _showCopySheet(
+    BuildContext context,
+    WaraqSettings settings,
+  ) {
+    final text =
+        ref.read(contentRepositoryProvider).ayahText(_ayah.key);
+    final translations = _content?.translations ?? const <VerseTranslation>[];
+    final selected = translations
+        .where((item) => item.edition == settings.translationEdition)
+        .toList();
+    final translation = translations.isEmpty
+        ? null
+        : (selected.isEmpty ? translations.first : selected.first);
+    final tafsir = _content?.tafsir;
+    return showAdaptivePrompt<void>(
+      context,
+      maxWidth: 460,
+      maxHeightFactor: 0.85,
+      builder: (context) => _CopySheet(
+        ayahText: text,
+        translation:
+            translation == null ? null : plainText(translation.text),
+        tafsir: tafsir == null ? null : plainText(tafsir.text),
+      ),
+    );
+  }
+
+  void _setWordsLanguage(String code) {
+    ref.read(settingsProvider.notifier).setWordsLanguage(code);
+    _load();
+  }
+
+  void _setTranslation(int edition) {
+    ref.read(settingsProvider.notifier).setTranslationEdition(edition);
+    _load();
+  }
+
+  void _setTafsir(int edition) {
+    final language = ref.read(settingsProvider).uiLanguage;
+    ref.read(settingsProvider.notifier).setTafsirEdition(language, edition);
+    _load();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final settings = ref.watch(settingsProvider);
+    final guide = ref.watch(gestureGuideProvider);
+    final bookmarked = ref
+        .watch(bookmarksProvider)
+        .any((bookmark) => bookmark.key == _ayah.key);
+    final showWordsGuide =
+        guide.active && guide.step == GuideStep.words && !_words;
     final text = ref
         .watch(contentRepositoryProvider)
-        .ayahText(widget.ayah.key);
-
-    return DefaultTabController(
-      length: 3,
-      child: Column(
-        children: [
+        .ayahText(_ayah.key);
+    final Widget content;
+    if (_loading) {
+      content = _LoadingState(label: l10n.loadingAyah);
+    } else if (_error != null && _content == null) {
+      content = _OfflineState(onRetry: _load);
+    } else {
+      content = KeyedSubtree(
+        key: ValueKey('ayah-${_ayah.key}'),
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, showWordsGuide ? 172 : 28),
+          children: _body(context, l10n, settings, text),
+        ),
+      );
+    }
+    final column = Column(
+      children: [
+        Semantics(
+          hint: l10n.doubleTapHint,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onDoubleTap: _words ? null : _toggleWords,
+            child: _header(context, l10n, bookmarked),
+          ),
+        ),
+        if (_error != null && !_loading && _content != null)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${surahMeta(widget.ayah.surah).latin} · ${widget.ayah.ayah}',
-                        style: Theme.of(context).textTheme.labelSmall,
-                      ),
-                      const SizedBox(height: 6),
-                      if (text.isNotEmpty)
-                        Text(
-                          text,
-                          textDirection: TextDirection.rtl,
-                          style: const TextStyle(
-                            fontSize: 22,
-                            height: 1.9,
-                          ),
-                        ),
-                    ],
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: Text(
+              l10n.showingSavedContent,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
-                ),
-                IconButton(
-                  tooltip: l10n.play,
-                  onPressed: _play,
-                  icon: const Icon(Icons.play_circle_outline),
-                ),
-                IconButton(
-                  tooltip: l10n.close,
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
             ),
           ),
-          TabBar(
-            tabs: [
-              Tab(text: l10n.translation),
-              Tab(text: l10n.tafsir),
-              Tab(text: l10n.wordByWord),
-            ],
-          ),
-          if (_error != null && _loading == false)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: _ErrorBanner(error: _error!, onRetry: _load),
+        Expanded(
+          child: ClipRect(
+            child: AnimatedSwitcher(
+              duration: reduceMotionOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 280),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              layoutBuilder: (currentChild, previousChildren) => Stack(
+                fit: StackFit.expand,
+                children: [
+                  ...previousChildren,
+                  if (currentChild != null) currentChild,
+                ],
+              ),
+              transitionBuilder: (child, animation) {
+                final incoming =
+                    child.key == ValueKey('sheet-page-${_ayah.key}');
+                final begin = incoming
+                    ? Offset(_slideForward ? -0.28 : 0.28, 0)
+                    : Offset(_slideForward ? 0.28 : -0.28, 0);
+                return SlideTransition(
+                  position: Tween<Offset>(
+                    begin: begin,
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                );
+              },
+              child: KeyedSubtree(
+                key: ValueKey('sheet-page-${_ayah.key}'),
+                child: content,
+              ),
             ),
-          Expanded(
-            child: _loading
-                ? const Center(
-                    child: SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2.2),
-                    ),
-                  )
-                : TabBarView(
-                    children: [
-                      _TranslationTab(
-                        content: _content,
-                        controller: widget.scrollController,
-                        onEditionChanged: (edition) {
-                          ref
-                              .read(settingsProvider.notifier)
-                              .setTranslationEdition(edition);
-                          _load();
-                        },
-                        settings: settings,
-                      ),
-                      _TafsirTab(
-                        content: _content,
-                        controller: widget.scrollController,
-                        onEditionChanged: (edition) {
-                          ref.read(settingsProvider.notifier).setTafsirEdition(
-                                settings.uiLanguage,
-                                edition,
-                              );
-                          _load();
-                        },
-                        settings: settings,
-                      ),
-                      _WordTab(
-                        content: _content,
-                        controller: widget.scrollController,
-                        onPlayWord: (word) async {
-                          final url = word.audioUrl;
-                          if (url == null || url.isEmpty) return;
-                          await _wordPlayer.stop();
-                          await _wordPlayer.setUrl(url);
-                          await _wordPlayer.play();
-                        },
-                      ),
-                    ],
-                  ),
+          ),
+        ),
+      ],
+    );
+    Widget result = column;
+    if (showWordsGuide) {
+      final controller = ref.read(gestureGuideProvider.notifier);
+      result = Stack(
+        children: [
+          column,
+          Positioned(
+            left: 16,
+            right: 16,
+            bottom: 12,
+            child: Center(
+              child: GestureGuideBubble(
+                icon: AppIcons.words,
+                title: l10n.guideWords,
+                detail: l10n.guideWordsDetail,
+                step: 5,
+                total: 5,
+                onNext: controller.next,
+                onSkip: controller.skip,
+              ),
+            ),
           ),
         ],
+      );
+    }
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragUpdate: _onHorizontalDragUpdate,
+      onHorizontalDragEnd: _onHorizontalDragEnd,
+      child: result,
+    );
+  }
+
+  void _toggleWords() {
+    ref.read(gestureGuideProvider.notifier).reportWordsToggled();
+    setState(() => _words = !_words);
+  }
+
+  /// The sheet's ayah is set in the mushaf face at a comfortable reading size:
+  /// roughly one and a half times the page text on a phone, growing a little
+  /// on wider screens, but never so large that a long ayah stops fitting.
+  double _ayahFontSize(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    return (width * 0.077).clamp(26.0, 40.0);
+  }
+
+  List<Widget> _body(
+    BuildContext context,
+    AppLocalizations l10n,
+    WaraqSettings settings,
+    String text,
+  ) {
+    final words = wordBoxes(_content?.words ?? const <WordGloss>[]);
+    final arabicSize = _ayahFontSize(context);
+    final grammar =
+        _words ? ref.watch(grammarProvider).valueOrNull : null;
+    final tajweed = settings.tajweedColors && settings.tajweedAyahView
+        ? parseTajweedMarkup(_content?.tajweed)
+        : null;
+
+    // The breakdown widget owns both the plain ayah and the word boxes, so the
+    // two states cross-fade in place as one text morphing into the other.
+    final breakdown = [
+      _WbwHeader(
+        visible: _words,
+        value: settings.wordsLanguage,
+        showTransliteration: settings.showTransliteration,
+        onChanged: _setWordsLanguage,
+        onToggleTransliteration: () => ref
+            .read(settingsProvider.notifier)
+            .setShowTransliteration(!settings.showTransliteration),
+        onCollapse: _toggleWords,
+      ),
+      _AyahBreakdown(
+        text: text,
+        words: words,
+        expanded: _words,
+        hint: l10n.doubleTapHint,
+        arabicSize: arabicSize,
+        tajweed: tajweed,
+        showTransliteration: settings.showTransliteration,
+        onDoubleTap: _toggleWords,
+        grammarFor: (position) => grammar?.forWord(_ayah.key, position),
+        onWordTap: (word) {
+          final wordGrammar = grammar?.forWord(_ayah.key, word.position);
+          _showWord(context, word, arabicSize, wordGrammar);
+        },
+      ),
+    ];
+
+    final translations = _content?.translations ?? const <VerseTranslation>[];
+    final selected = translations
+            .where((item) => item.edition == settings.translationEdition)
+            .toList();
+    final translation = translations.isEmpty
+        ? null
+        : (selected.isEmpty ? translations.first : selected.first);
+    final tafsir = _content?.tafsir;
+
+    return [
+      ...breakdown,
+      if (_words) ...[
+        const SizedBox(height: 8),
+        if (words.isEmpty) const _EmptySection(),
+      ],
+      const _Rule(),
+      _EditionRow(
+        kind: 'translation',
+        value: settings.translationEdition,
+        onChanged: _setTranslation,
+      ),
+      const SizedBox(height: 10),
+      if (translation == null)
+        const _EmptySection()
+      else ...[
+        SelectableText(
+          plainText(translation.text),
+          style: const TextStyle(fontSize: 16, height: 1.55),
+        ),
+        for (final note in translation.footNotes) ...[
+          const SizedBox(height: 10),
+          Text(note, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ],
+      const _Rule(),
+      _EditionRow(
+        kind: 'tafsir',
+        value: settings.tafsirEditionFor(settings.uiLanguage),
+        onChanged: _setTafsir,
+      ),
+      const SizedBox(height: 12),
+      if (tafsir == null)
+        const _EmptySection()
+      else ...[
+        if (tafsir.isGrouped)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              '${tafsir.groupFrom} – ${tafsir.groupTo}',
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+          ),
+        SelectableText(
+          plainText(tafsir.text),
+          style: const TextStyle(fontSize: 15.5, height: 1.65),
+        ),
+      ],
+    ];
+  }
+
+  Future<void> _showWord(
+    BuildContext context,
+    WordGloss word,
+    double arabicSize,
+    WordGrammar? grammar,
+  ) {
+    final settings = ref.read(settingsProvider);
+    return showAdaptiveSheet<void>(
+      context,
+      heightFactor: 0.85,
+      fitContent: true,
+      builder: (context) => _WordDetail(
+        word: word,
+        grammar: grammar,
+        arabicSize: arabicSize * 1.15,
+        language: settings.uiLanguage,
+        showTransliteration: settings.showTransliteration,
+      ),
+    );
+  }
+
+  Widget _header(
+    BuildContext context,
+    AppLocalizations l10n,
+    bool bookmarked,
+  ) {
+    final settings = ref.watch(settingsProvider);
+    final copyLabel = l10n.copy;
+    final bookmarkLabel =
+        bookmarked ? l10n.removeBookmark : l10n.bookmark;
+    final bookmarkIcon =
+        bookmarked ? AppIcons.bookmarkFilled : AppIcons.bookmark;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(9),
+            ),
+            child: Text(
+              surahAyahLabel(context, _ayah.surah, _ayah.ayah),
+              style: Theme.of(context).textTheme.labelSmall,
+            ),
+          ),
+          const Spacer(),
+          if (useCupertino) ...[
+            _headerButton(
+              label: l10n.play,
+              icon: AppIcons.playCircle,
+              size: 24,
+              onPressed: _play,
+            ),
+            _headerButton(
+              label: copyLabel,
+              icon: AppIcons.copy,
+              onPressed: () => _showCopySheet(context, settings),
+            ),
+            _headerButton(
+              label: bookmarkLabel,
+              icon: bookmarkIcon,
+              onPressed: _toggleBookmark,
+            ),
+            _headerButton(
+              label: l10n.close,
+              icon: AppIcons.close,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ] else ...[
+            _headerIconButton(
+              tooltip: l10n.play,
+              icon: AppIcons.playCircleOutline,
+              onPressed: _play,
+            ),
+            _headerIconButton(
+              tooltip: copyLabel,
+              icon: AppIcons.copy,
+              onPressed: () => _showCopySheet(context, settings),
+            ),
+            _headerIconButton(
+              tooltip: bookmarkLabel,
+              icon: bookmarkIcon,
+              onPressed: _toggleBookmark,
+            ),
+            _headerIconButton(
+              tooltip: l10n.close,
+              icon: AppIcons.close,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _headerButton({
+    required String label,
+    required IconData icon,
+    double size = 22,
+    required VoidCallback onPressed,
+  }) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: CupertinoButton(
+        padding: const EdgeInsets.all(7),
+        onPressed: onPressed,
+        child: ExcludeSemantics(
+          child: Icon(icon, size: size),
+        ),
+      ),
+    );
+  }
+
+  Widget _headerIconButton({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onPressed,
+  }) {
+    return IconButton(
+      tooltip: tooltip,
+      padding: const EdgeInsets.all(8),
+      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+      onPressed: onPressed,
+      icon: Icon(icon),
+    );
+  }
+}
+
+class _WbwHeader extends StatelessWidget {
+  const _WbwHeader({
+    required this.visible,
+    required this.value,
+    required this.showTransliteration,
+    required this.onChanged,
+    required this.onToggleTransliteration,
+    required this.onCollapse,
+  });
+
+  final bool visible;
+  final String value;
+  final bool showTransliteration;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onToggleTransliteration;
+  final VoidCallback onCollapse;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return AnimatedSize(
+      duration: reduceMotionOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: visible
+          ? Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 10),
+              child: Row(
+                children: [
+                  Semantics(
+                    button: true,
+                    label: l10n.wordByWord,
+                    child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: onCollapse,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          l10n.wordByWord,
+                          style: theme.textTheme.labelMedium,
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          AppIcons.chevronUp,
+                          size: 16,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints.tightFor(width: 34, height: 34),
+                    tooltip: l10n.transliteration,
+                    onPressed: onToggleTransliteration,
+                    icon: Icon(
+                      AppIcons.translate,
+                      size: 19,
+                      color: showTransliteration
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  SizedBox(
+                    width: 168,
+                    child: AdaptiveMenuField<String>(
+                      value: value,
+                      items: [
+                        for (final language in kWbwLanguages) language.code,
+                      ],
+                      labelOf: wbwLanguageLabel,
+                      onChanged: onChanged,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : const SizedBox(width: double.infinity, height: 0),
+    );
+  }
+}
+
+class _AyahBreakdown extends StatelessWidget {
+  const _AyahBreakdown({
+    required this.text,
+    required this.words,
+    required this.expanded,
+    required this.hint,
+    required this.arabicSize,
+    required this.tajweed,
+    required this.showTransliteration,
+    required this.onDoubleTap,
+    required this.grammarFor,
+    required this.onWordTap,
+  });
+
+  final String text;
+  final List<WordGloss> words;
+  final bool expanded;
+  final String hint;
+  final double arabicSize;
+  final TajweedAyah? tajweed;
+  final bool showTransliteration;
+  final VoidCallback onDoubleTap;
+  final WordGrammar? Function(int position) grammarFor;
+  final ValueChanged<WordGloss> onWordTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = reduceMotionOf(context);
+    return AnimatedSize(
+      duration: reduce ? Duration.zero : const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: reduce ? Duration.zero : const Duration(milliseconds: 260),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        layoutBuilder: (current, previous) => Stack(
+          alignment: Alignment.topCenter,
+          children: [
+            for (final child in previous)
+              Positioned(top: 0, left: 0, right: 0, child: child),
+            if (current != null) current,
+          ],
+        ),
+        transitionBuilder: (child, animation) => SizeTransition(
+          sizeFactor: animation,
+          axisAlignment: -1,
+          child: FadeTransition(opacity: animation, child: child),
+        ),
+        child: expanded
+            ? _WordGrid(
+                key: const ValueKey('word-grid'),
+                words: words,
+                arabicSize: arabicSize,
+                showTransliteration: showTransliteration,
+                grammarFor: grammarFor,
+                onTap: onWordTap,
+              )
+            : _AyahText(
+                key: const ValueKey('ayah-text'),
+                text: text,
+                hint: hint,
+                arabicSize: arabicSize,
+                tajweed: tajweed,
+                onDoubleTap: onDoubleTap,
+              ),
       ),
     );
   }
 }
 
-class _EditionPicker extends ConsumerWidget {
-  const _EditionPicker({
+class _AyahText extends StatelessWidget {
+  const _AyahText({
+    super.key,
+    required this.text,
+    required this.hint,
+    required this.arabicSize,
+    required this.tajweed,
+    required this.onDoubleTap,
+  });
+
+  final String text;
+  final String hint;
+  final double arabicSize;
+  final TajweedAyah? tajweed;
+  final VoidCallback onDoubleTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    final style = TextStyle(
+      fontFamily: kQuranFontFamily,
+      fontSize: arabicSize,
+      height: 1.55,
+    );
+    final markup = tajweed;
+    final ayah = markup == null
+        ? Text(
+            text,
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.center,
+            style: style,
+          )
+        : Semantics(
+            label: markup.text,
+            child: TajweedText(
+              ayah: markup,
+              style: style,
+              colorOfRule: (rule) => tajweedColorOf(context, rule),
+            ),
+          );
+    return Semantics(
+      button: true,
+      hint: hint,
+      onTap: onDoubleTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onDoubleTap: onDoubleTap,
+        child: SizedBox(
+          width: double.infinity,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
+                child: ayah,
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  hint,
+                  style: TextStyle(fontSize: 11, color: muted),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EditionRow extends ConsumerWidget {
+  const _EditionRow({
     required this.kind,
     required this.value,
     required this.onChanged,
@@ -229,138 +798,286 @@ class _EditionPicker extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final editions = ref.watch(editionsProvider(kind));
     return editions.when(
-      loading: () => const SizedBox(height: 42),
-      error: (error, stack) => const SizedBox(height: 42),
-      data: (list) {
-        if (list.isEmpty) return const SizedBox(height: 42);
-        final ids = list.map((edition) => edition.id).toSet();
-        final fallback = ids.contains(value) ? value : list.first.id;
-        return InputDecorator(
-          decoration: const InputDecoration(
-            isDense: true,
-            border: OutlineInputBorder(),
-            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          ),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<int>(
-              value: fallback,
-              isExpanded: true,
-              isDense: true,
-              items: [
-                for (final edition in list)
-                  DropdownMenuItem(
-                    value: edition.id,
-                    child: Text(
-                      '${edition.name} · ${edition.language}',
-                      overflow: TextOverflow.ellipsis,
-                    ),
+      loading: () => const SizedBox(height: 36),
+      error: (error, stack) => const SizedBox(height: 36),
+      data: (list) => list.isEmpty
+          ? const SizedBox(height: 36)
+          : EditionSelect(
+              editions: list,
+              value: value,
+              onChanged: onChanged,
+            ),
+    );
+  }
+}
+
+class _WordGrid extends StatefulWidget {
+  const _WordGrid({
+    super.key,
+    required this.words,
+    required this.arabicSize,
+    required this.showTransliteration,
+    required this.grammarFor,
+    required this.onTap,
+  });
+
+  final List<WordGloss> words;
+  final double arabicSize;
+  final bool showTransliteration;
+  final WordGrammar? Function(int position) grammarFor;
+  final ValueChanged<WordGloss> onTap;
+
+  @override
+  State<_WordGrid> createState() => _WordGridState();
+}
+
+class _WordGridState extends State<_WordGrid>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+  )..forward();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final words = widget.words;
+    final reduce = reduceMotionOf(context);
+    final step = words.length <= 1 ? 0.0 : 0.55 / (words.length - 1);
+    return SizedBox(
+      width: double.infinity,
+      child: Align(
+        alignment: Alignment.topRight,
+        child: Wrap(
+          alignment: WrapAlignment.start,
+          textDirection: TextDirection.rtl,
+          spacing: 4,
+          runSpacing: 4,
+          children: [
+            for (var i = 0; i < words.length; i++)
+              if (reduce)
+                _WordCell(
+                  word: words[i],
+                  grammar: widget.grammarFor(words[i].position),
+                  arabicSize: widget.arabicSize,
+                  showTransliteration: widget.showTransliteration,
+                  onTap: () => widget.onTap(words[i]),
+                )
+              else
+                _AnimatedWord(
+                  controller: _controller,
+                  start: (i * step).clamp(0.0, 0.55),
+                  child: _WordCell(
+                    word: words[i],
+                    grammar: widget.grammarFor(words[i].position),
+                    arabicSize: widget.arabicSize,
+                    showTransliteration: widget.showTransliteration,
+                    onTap: () => widget.onTap(words[i]),
                   ),
-              ],
-              onChanged: (next) {
-                if (next != null) onChanged(next);
-              },
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _TranslationTab extends StatelessWidget {
-  const _TranslationTab({
-    required this.content,
-    required this.controller,
-    required this.onEditionChanged,
-    required this.settings,
-  });
-
-  final AyahContent? content;
-  final ScrollController controller;
-  final ValueChanged<int> onEditionChanged;
-  final WaraqSettings settings;
-
-  @override
-  Widget build(BuildContext context) {
-    final translations = content?.translations ?? const <VerseTranslation>[];
-    final current = translations
-        .where((item) => item.edition == settings.translationEdition)
-        .toList();
-    final selected = current.isEmpty
-        ? (translations.isEmpty ? null : translations.first)
-        : current.first;
-
-    return ListView(
-      controller: controller,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      children: [
-        _EditionPicker(
-          kind: 'translation',
-          value: settings.translationEdition,
-          onChanged: onEditionChanged,
-        ),
-        const SizedBox(height: 14),
-        if (selected == null)
-          const _EmptyTab()
-        else ...[
-          SelectableText(
-            selected.text,
-            style: const TextStyle(fontSize: 16, height: 1.55),
-          ),
-          for (final note in selected.footNotes) ...[
-            const SizedBox(height: 10),
-            Text(
-              note,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
+                ),
           ],
-        ],
-      ],
+        ),
+      ),
     );
   }
 }
 
-class _TafsirTab extends StatelessWidget {
-  const _TafsirTab({
-    required this.content,
+/// Pops a single word box in, slightly after the previous one, so the ayah
+/// reads as if the text is splitting apart into the boxes.
+class _AnimatedWord extends StatelessWidget {
+  const _AnimatedWord({
     required this.controller,
-    required this.onEditionChanged,
-    required this.settings,
+    required this.start,
+    required this.child,
   });
 
-  final AyahContent? content;
-  final ScrollController controller;
-  final ValueChanged<int> onEditionChanged;
-  final WaraqSettings settings;
+  final AnimationController controller;
+  final double start;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final tafsir = content?.tafsir;
-    final edition = settings.tafsirEditionFor(settings.uiLanguage);
-    return ListView(
-      controller: controller,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      children: [
-        _EditionPicker(
-          kind: 'tafsir',
-          value: edition,
-          onChanged: onEditionChanged,
+    final end = (start + 0.45).clamp(0.0, 1.0);
+    final fade = CurvedAnimation(
+      parent: controller,
+      curve: Interval(start, end, curve: Curves.easeOut),
+    );
+    final pop = CurvedAnimation(
+      parent: controller,
+      curve: Interval(start, end, curve: Curves.easeOutBack),
+    );
+    return FadeTransition(
+      opacity: fade,
+      child: ScaleTransition(
+        scale: Tween<double>(begin: 0.88, end: 1).animate(pop),
+        child: child,
+      ),
+    );
+  }
+}
+
+class _WordCell extends StatelessWidget {
+  const _WordCell({
+    required this.word,
+    required this.grammar,
+    required this.arabicSize,
+    required this.showTransliteration,
+    required this.onTap,
+  });
+
+  final WordGloss word;
+  final WordGrammar? grammar;
+  final double arabicSize;
+  final bool showTransliteration;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final transliteration = word.transliteration;
+    final gloss = word.gloss;
+    final posColor = grammarColorOf(context, grammar?.pos);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        constraints: BoxConstraints(
+          maxWidth: (MediaQuery.sizeOf(context).width * 0.62)
+              .clamp(140.0, 360.0),
         ),
-        const SizedBox(height: 14),
-        if (tafsir == null)
-          const _EmptyTab()
-        else ...[
-          if (tafsir.isGrouped)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text(
-                '${tafsir.groupFrom} – ${tafsir.groupTo}',
-                style: Theme.of(context).textTheme.labelSmall,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
+          borderRadius: BorderRadius.circular(10),
+          border: posColor == null
+              ? null
+              : Border.all(
+                  color: posColor.withValues(alpha: dark ? 0.55 : 0.38),
+                  width: 1.2,
+                ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IntrinsicWidth(
+              child: ColouredWord(
+                text: word.arabic ?? '',
+                pattern: grammar?.pattern,
+                surface: grammar?.surface,
+                style: TextStyle(
+                  fontFamily: kQuranFontFamily,
+                  fontSize: arabicSize,
+                  height: 1.5,
+                ),
+                baseColor: DefaultTextStyle.of(context).style.color ??
+                    scheme.onSurface,
+                rootColor: grammarRootColorOf(context),
+                affixColor: grammarAffixColorOf(context),
+                particleColor: grammarColorOf(context, 'P'),
+                standaloneParticle: isStandaloneParticle(grammar),
               ),
             ),
-          SelectableText(
-            tafsir.text,
-            style: const TextStyle(fontSize: 15.5, height: 1.65),
+            if (showTransliteration &&
+                transliteration != null &&
+                transliteration.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  transliteration,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            if (gloss != null && gloss.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(
+                  gloss,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 11.5, height: 1.25),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WordDetail extends StatelessWidget {
+  const _WordDetail({
+    required this.word,
+    required this.grammar,
+    required this.arabicSize,
+    required this.language,
+    required this.showTransliteration,
+  });
+
+  final WordGloss word;
+  final WordGrammar? grammar;
+  final double arabicSize;
+  final String language;
+  final bool showTransliteration;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final transliteration = word.transliteration;
+    final gloss = word.gloss;
+    return ListView(
+      shrinkWrap: true,
+      primary: false,
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+      children: [
+        ColouredWord(
+          text: word.arabic ?? '',
+          pattern: grammar?.pattern,
+          surface: grammar?.surface,
+          style: TextStyle(
+            fontFamily: kQuranFontFamily,
+            fontSize: arabicSize,
+            height: 1.5,
+          ),
+          baseColor: scheme.onSurface,
+          rootColor: grammarRootColorOf(context),
+          affixColor: grammarAffixColorOf(context),
+          particleColor: grammarColorOf(context, 'P'),
+          standaloneParticle: isStandaloneParticle(grammar),
+        ),
+        if (showTransliteration &&
+            transliteration != null &&
+            transliteration.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text(
+            transliteration,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: scheme.onSurfaceVariant),
+          ),
+        ],
+        if (gloss != null && gloss.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            gloss,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 17, height: 1.4),
+          ),
+        ],
+        if (grammar != null && !grammar!.isEmpty) ...[
+          const SizedBox(height: 20),
+          _GrammarSection(
+            grammar: grammar!,
+            language: language,
+            arabicText: word.arabic ?? '',
           ),
         ],
       ],
@@ -368,80 +1085,349 @@ class _TafsirTab extends StatelessWidget {
   }
 }
 
-class _WordTab extends StatelessWidget {
-  const _WordTab({
-    required this.content,
-    required this.controller,
-    required this.onPlayWord,
+
+class _GrammarSection extends StatelessWidget {
+  const _GrammarSection({
+    required this.grammar,
+    required this.language,
+    required this.arabicText,
   });
 
-  final AyahContent? content;
-  final ScrollController controller;
-  final ValueChanged<WordGloss> onPlayWord;
+  final WordGrammar grammar;
+  final String language;
+  final String arabicText;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final words = content?.words ?? const <WordGloss>[];
-    return ListView(
-      controller: controller,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      children: [
-        if (words.isEmpty)
-          const _EmptyTab()
-        else
-          for (final word in words)
-            InkWell(
-              onTap: () => onPlayWord(word),
-              borderRadius: BorderRadius.circular(12),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        word.arabic ?? '',
-                        textDirection: TextDirection.rtl,
-                        textAlign: TextAlign.right,
-                        style: const TextStyle(fontSize: 21, height: 1.6),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      flex: 2,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (word.transliteration != null)
-                            Text(
-                              word.transliteration!,
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          Text(
-                            word.gloss ?? '',
-                            style: const TextStyle(fontSize: 14.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final posColor = grammarColorOf(context, grammar.pos);
+    final rootColor = grammarRootColorOf(context);
+    final affixColor = grammarAffixColorOf(context);
+    final particleColor = grammarColorOf(context, 'P');
+    final arabicStyle = TextStyle(
+      fontFamily: kQuranFontFamily,
+      fontSize: 19,
+      height: 1.4,
+      color: rootColor,
+    );
+    final wordClass = grammarClassOf(grammar.pos);
+    final isVerb = wordClass == GrammarClass.verb;
+    final pos = grammarPosLabel(grammar.pos, language);
+    final classLabel = grammarClassLabel(wordClass, language);
+    final pattern = morphologicalPattern(grammar);
+    final formCode = grammar.form ?? (isVerb ? 'I' : null);
+
+    final identityRows = <Widget>[
+      if (pos != null)
+        _GrammarRow(
+          label: l10n.partOfSpeech,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                classLabel,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: posColor ?? scheme.primary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ),
-        const SizedBox(height: 18),
-        Text(
-          l10n.grammarSoon,
-          style: Theme.of(context).textTheme.bodySmall,
+              if (pos != classLabel)
+                Text(
+                  pos,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
         ),
+      if (pattern != null || formCode != null || grammar.form != null)
+        _GrammarRow(
+          label: l10n.grammarPattern,
+          child: pattern == null
+              ? Text(
+                  grammarFormLabel(formCode ?? grammar.form, language) ?? '',
+                )
+              : isVerb && formCode != null
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(formCode),
+                        Text(
+                          ' · ',
+                          style: TextStyle(color: scheme.onSurfaceVariant),
+                        ),
+                        Text(
+                          pattern,
+                          textDirection: TextDirection.rtl,
+                          style: arabicStyle.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    )
+                  : Text(
+                      pattern,
+                      textDirection: TextDirection.rtl,
+                      style: arabicStyle.copyWith(fontWeight: FontWeight.w600),
+                    ),
+        ),
+      if (grammarDerivationLabel(grammar.derivation, language)
+          case final derivation?)
+        _GrammarRow(label: l10n.grammarDerivation, child: Text(derivation)),
+    ];
+
+    final rootRows = <Widget>[
+      if (formatRoot(grammar.root) case final root?)
+        _GrammarRow(
+          label: l10n.root,
+          child: Text(
+            root,
+            textDirection: TextDirection.rtl,
+            style: arabicStyle.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+      if (grammar.lemma case final lemma?)
+        _GrammarRow(
+          label: l10n.lemma,
+          child: Text(
+            lemma,
+            textDirection: TextDirection.rtl,
+            style: const TextStyle(
+              fontFamily: kQuranFontFamily,
+              fontSize: 19,
+              height: 1.4,
+            ),
+          ),
+        ),
+    ];
+
+    final inflectionRows = <Widget>[
+      if (grammarTenseLabel(grammar.tense, language) case final tense?)
+        _GrammarRow(label: l10n.grammarTense, child: Text(tense)),
+      if (grammar.pos == 'V')
+        if (grammarVoiceLabel(effectiveVoice(grammar), language)
+            case final voice?)
+          _GrammarRow(label: l10n.grammarVoice, child: Text(voice)),
+      if (grammarMoodLabel(effectiveMood(grammar), language) case final mood?)
+        _GrammarRow(label: l10n.grammarMood, child: Text(mood)),
+      if (grammarCaseLabel(grammar.caseMarker, language) case final marker?)
+        _GrammarRow(label: l10n.grammarCase, child: Text(marker)),
+      if (grammarStateLabel(grammar.state, language) case final state?)
+        _GrammarRow(label: l10n.grammarState, child: Text(state)),
+      if (grammarPgnLabel(grammar.personGenderNumber, language)
+          case final pgn?)
+        _GrammarRow(label: l10n.grammarPersonNumber, child: Text(pgn)),
+    ];
+
+    final slices = splitWordSegments(arabicText, grammar);
+    final segmentRows = <Widget>[
+      for (final slice in slices)
+        _SegmentRow(
+          slice: slice,
+          language: language,
+          rootColor: rootColor,
+          affixColor: affixColor,
+          particleColor: particleColor,
+          baseColor: scheme.onSurface,
+          attachedPronoun: l10n.attachedPronoun,
+        ),
+    ];
+
+    final wordRows = <Widget>[...identityRows, ...rootRows];
+    final sections = <Widget>[
+      if (wordRows.isNotEmpty) ...[
+        _SectionHeading(l10n.wordSection),
+        ...wordRows,
       ],
+      if (inflectionRows.isNotEmpty) ...[
+        _SectionHeading(l10n.inflectionSection),
+        ...inflectionRows,
+      ],
+      if (segmentRows.isNotEmpty) ...[
+        _SectionHeading(l10n.segmentsSection),
+        ...segmentRows,
+      ],
+    ];
+    if (sections.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.grammar,
+            style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 0.2),
+          ),
+          const SizedBox(height: 4),
+          ...sections,
+        ],
+      ),
     );
   }
 }
 
-class _EmptyTab extends StatelessWidget {
-  const _EmptyTab();
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 6),
+      child: Text(
+        label,
+        style: theme.textTheme.titleSmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _SegmentRow extends StatelessWidget {
+  const _SegmentRow({
+    required this.slice,
+    required this.language,
+    required this.rootColor,
+    required this.affixColor,
+    required this.particleColor,
+    required this.baseColor,
+    required this.attachedPronoun,
+  });
+
+  final WordSegmentSlice slice;
+  final String language;
+  final Color rootColor;
+  final Color affixColor;
+  final Color? particleColor;
+  final Color baseColor;
+  final String attachedPronoun;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final segment = slice.segment;
+    final standaloneParticle = segment.kind == SegmentKind.stem &&
+        grammarClassOf(segment.pos) == GrammarClass.particle &&
+        !slice.pattern.contains('R');
+    final posLabel = segment.kind == SegmentKind.suffix && segment.pos == 'PRON'
+        ? attachedPronoun
+        : grammarPosLabel(segment.pos, language) ?? segment.pos;
+    final details = describeSegmentFeatures(segment, language);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          SizedBox(
+            width: 64,
+            child: ColouredWord(
+              text: slice.text,
+              pattern: slice.pattern,
+              surface: slice.surface,
+              style: const TextStyle(
+                fontFamily: kQuranFontFamily,
+                fontSize: 22,
+                height: 1.45,
+              ),
+              baseColor: baseColor,
+              rootColor: rootColor,
+              affixColor: affixColor,
+              particleColor: particleColor,
+              standaloneParticle: standaloneParticle,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  posLabel,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (details.isNotEmpty)
+                  Text(
+                    details.join(' · '),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GrammarRow extends StatelessWidget {
+  const _GrammarRow({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 116,
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: DefaultTextStyle.merge(
+              style: theme.textTheme.bodyMedium ?? const TextStyle(),
+              child: child,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Rule extends StatelessWidget {
+  const _Rule();
+
+  @override
+  Widget build(BuildContext context) {
+    return Divider(
+      height: 16,
+      thickness: 0.5,
+      color: Theme.of(context).colorScheme.outlineVariant,
+    );
+  }
+}
+
+class _EmptySection extends StatelessWidget {
+  const _EmptySection();
 
   @override
   Widget build(BuildContext context) {
@@ -458,39 +1444,150 @@ class _EmptyTab extends StatelessWidget {
   }
 }
 
-class _ErrorBanner extends StatelessWidget {
-  const _ErrorBanner({required this.error, required this.onRetry});
+class _LoadingState extends StatelessWidget {
+  const _LoadingState({required this.label});
 
-  final Object error;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2.2),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OfflineState extends StatelessWidget {
+  const _OfflineState({required this.onRetry});
+
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Material(
-      color: Theme.of(context).colorScheme.errorContainer,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-        child: Row(
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(28, 24, 28, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Expanded(
-              child: Text(
-                '${l10n.offline} ($error)',
-                maxLines: 3,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onErrorContainer,
-                  fontSize: 12.5,
-                ),
+            Icon(AppIcons.cloudOff, size: 34, color: scheme.onSurfaceVariant),
+            const SizedBox(height: 14),
+            Text(
+              l10n.offlineAyahTitle,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
               ),
             ),
-            TextButton(
+            const SizedBox(height: 6),
+            Text(
+              l10n.offlineAyahBody,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 18),
+            FilledButton(
               onPressed: onRetry,
               child: Text(l10n.retry),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CopySheet extends StatelessWidget {
+  const _CopySheet({
+    required this.ayahText,
+    required this.translation,
+    required this.tafsir,
+  });
+
+  final String ayahText;
+  final String? translation;
+  final String? tafsir;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    return ListView(
+      shrinkWrap: true,
+      primary: false,
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+      children: [
+        Text(
+          l10n.copy,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(l10n.ayah, style: theme.textTheme.labelMedium),
+        const SizedBox(height: 6),
+        SelectableText(
+          ayahText,
+          textDirection: TextDirection.rtl,
+          textAlign: TextAlign.right,
+          style: const TextStyle(
+            fontFamily: kQuranFontFamily,
+            fontSize: 24,
+            height: 1.75,
+          ),
+        ),
+        const _Rule(),
+        Text(l10n.translation, style: theme.textTheme.labelMedium),
+        const SizedBox(height: 6),
+        if (translation == null)
+          Text(l10n.noContent, style: muted)
+        else
+          SelectableText(
+            translation!,
+            style: const TextStyle(fontSize: 16, height: 1.55),
+          ),
+        const _Rule(),
+        Text(l10n.tafsir, style: theme.textTheme.labelMedium),
+        const SizedBox(height: 6),
+        if (tafsir == null)
+          Text(l10n.noContent, style: muted)
+        else
+          SelectableText(
+            tafsir!,
+            style: const TextStyle(fontSize: 15.5, height: 1.65),
+          ),
+      ],
     );
   }
 }

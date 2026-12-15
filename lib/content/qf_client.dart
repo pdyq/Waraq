@@ -2,7 +2,10 @@ import 'package:dio/dio.dart';
 
 import 'models.dart';
 
-const String kWaraqApiBase = String.fromEnvironment('WARAQ_API');
+const String kWaraqApiBase = String.fromEnvironment(
+  'WARAQ_API',
+  defaultValue: 'https://waraq-qf.pdyq.fyi',
+);
 
 class QfClient {
   QfClient({String? baseUrl, Dio? dio})
@@ -25,6 +28,23 @@ class QfClient {
 
   String get baseUrl => _baseUrl;
 
+  /// Quick connectivity probe for the content service.
+  Future<bool> ping() async {
+    if (!isConfigured) return false;
+    try {
+      final response = await _dio.get<Object?>(
+        '$_baseUrl/health',
+        options: Options(
+          sendTimeout: const Duration(seconds: 4),
+          receiveTimeout: const Duration(seconds: 4),
+        ),
+      );
+      return response.statusCode == 200;
+    } on Object {
+      return false;
+    }
+  }
+
   Future<AyahContent> ayah(
     String key, {
     required int translationEdition,
@@ -36,7 +56,8 @@ class QfClient {
       query: {
         'language': language,
         'translations': '$translationEdition',
-        'tafsir': '$tafsirEdition',
+        'tafsirs': '$tafsirEdition',
+        'fields': 'text_uthmani_tajweed',
         'words': 'true',
         'word_fields': 'text_uthmani,transliteration,translation',
       },
@@ -45,9 +66,40 @@ class QfClient {
     return AyahContent(
       key: key,
       translations: _parseTranslations(verse['translations']),
-      tafsir: _parseTafsir(verse['tafsir']),
+      tafsir: _parseTafsir(verse['tafsirs'] ?? verse['tafsir']),
       words: _parseWords(verse['words']),
+      tajweed: verse['text_uthmani_tajweed']?.toString(),
     );
+  }
+
+  /// Per-word tajweed mark-up for every word on [page], keyed
+  /// `surah:ayah:word`. Ayah-number markers are skipped.
+  Future<Map<String, String>> pageTajweed(int page) async {
+    final response = await _get(
+      'verses/by_page/$page',
+      query: const {
+        'words': 'true',
+        'word_fields': 'text_uthmani_tajweed',
+      },
+    );
+    final result = <String, String>{};
+    for (final verse in _asList(response['verses'])) {
+      final map = _asMap(verse);
+      if (map == null) continue;
+      final key = map['verse_key']?.toString();
+      if (key == null) continue;
+      for (final word in _asList(map['words'])) {
+        final w = _asMap(word);
+        if (w == null) continue;
+        if (w['char_type_name']?.toString() == 'end') continue;
+        final position = _asInt(w['position']);
+        final markup = w['text_uthmani_tajweed']?.toString();
+        if (position > 0 && markup != null && markup.isNotEmpty) {
+          result['$key:$position'] = markup;
+        }
+      }
+    }
+    return result;
   }
 
   Future<List<Edition>> translations({String? language}) async {
@@ -66,6 +118,11 @@ class QfClient {
     return _parseEditions(response['tafsirs']);
   }
 
+  Future<List<Edition>> wordByWordTranslations() async {
+    final response = await _get('resources/word_by_word_translations');
+    return _parseEditions(response['word_by_word_translations']);
+  }
+
   Future<List<Reciter>> chapterReciters() async {
     final response = await _get('resources/chapter_reciters');
     final raw = response['reciters'] ?? response['audio_reciters'];
@@ -82,7 +139,10 @@ class QfClient {
   }
 
   Future<ChapterAudio> chapterAudio(int reciter, int chapter) async {
-    final response = await _get('chapter_recitations/$reciter/$chapter');
+    final response = await _get(
+      'chapter_recitations/$reciter/$chapter',
+      query: const {'segments': 'true'},
+    );
     final file = _asMap(response['audio_file']) ??
         (_asList(response['audio_files']).isEmpty
             ? null
@@ -91,11 +151,15 @@ class QfClient {
     if (url == null || url.isEmpty) {
       throw const ContentUnavailable('No audio file for this chapter');
     }
+    final durationMs = file?['duration'];
     return ChapterAudio(
       reciter: reciter,
       chapter: chapter,
       url: url,
-      segments: _parseSegments(response['verse_timings']),
+      duration: durationMs is num
+          ? Duration(milliseconds: durationMs.toInt())
+          : null,
+      segments: _parseSegments(file?['timestamps'] ?? response['verse_timings']),
     );
   }
 

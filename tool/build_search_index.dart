@@ -11,6 +11,7 @@ Future<void> main(List<String> args) async {
     args.isNotEmpty ? args.first : '.cache/qvp/sidecars',
   );
   final output = File('assets/qvp/search_index.json');
+  final qpcDir = Directory('assets/qvp/qpc')..createSync(recursive: true);
 
   if (!source.existsSync()) {
     stderr.writeln(
@@ -35,11 +36,13 @@ Future<void> main(List<String> args) async {
 
   final ayahs = <String, _AyahBuilder>{};
 
+  final qpcCount = <int, int>{};
   for (final file in files) {
     final page = _pageFromFileName(file.uri.pathSegments.last);
     if (page == null) continue;
     final decoded = jsonDecode(await file.readAsString());
     final entries = _entriesOf(decoded);
+    final pageQpc = <String, String>{};
     for (final entry in entries) {
       final key = entry.key;
       final parts = key.split(':');
@@ -53,7 +56,12 @@ Future<void> main(List<String> args) async {
         () => _AyahBuilder(page),
       );
       builder.words[wordIndex] = _textOf(values);
+      final qpc = _qpcOf(values);
+      if (qpc.isNotEmpty) pageQpc[key] = qpc;
     }
+    qpcCount[page] = pageQpc.length;
+    await File('${qpcDir.path}/${page.toString().padLeft(3, '0')}.json')
+        .writeAsString(jsonEncode(pageQpc));
   }
 
   final orderedKeys = ayahs.keys.toList()
@@ -94,6 +102,10 @@ Future<void> main(List<String> args) async {
   stdout.writeln('  ayahs:  ${records.length} (expected 6236)');
   stdout.writeln('  pages:  ${pages.length} (expected 604)');
   stdout.writeln('  bytes:  $size');
+  stdout.writeln(
+    '  qpc:    ${qpcCount.length} page files, '
+    '${qpcCount.values.fold<int>(0, (a, b) => a + b)} words',
+  );
 
   if (records.length != kExpectedAyahs || pages.length != kExpectedPages) {
     stderr.writeln('Unexpected counts; inspect the sidecar format.');
@@ -154,6 +166,14 @@ Iterable<MapEntry<String, Object?>> _entriesOf(Object? decoded) sync* {
       yield MapEntry(key, item);
     }
   }
+}
+
+String _qpcOf(Object? raw) {
+  if (raw is Map) {
+    final value = raw['qpc'];
+    if (value is String) return value;
+  }
+  return '';
 }
 
 _WordForms _textOf(Object? raw) {

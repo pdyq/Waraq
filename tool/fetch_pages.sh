@@ -10,7 +10,7 @@ STAGE="${CACHE}/extract"
 
 echo "Waraq: fetching mushaf page data (${TAG})"
 
-mkdir -p "${CACHE}" assets/qvp/pages
+mkdir -p "${CACHE}" assets/qvp/pages assets/qvp/letters
 
 if [ ! -f "${CACHE}/${FILE}" ]; then
   curl -fL --retry 3 --retry-delay 2 -o "${CACHE}/${FILE}" "${BASE}/${FILE}"
@@ -53,6 +53,19 @@ if [ "${count}" -ne 604 ]; then
   exit 1
 fi
 
+LETTERS="assets/qvp/letters"
+rm -rf "${LETTERS}"
+mkdir -p "${LETTERS}"
+letter_count=0
+while IFS= read -r -d '' layer; do
+  cp "${layer}" "${LETTERS}/$(basename "${layer}")"
+  letter_count=$((letter_count + 1))
+done < <(find "${STAGE}" -type f -name '[0-9][0-9][0-9].qvl' -print0)
+if [ "${letter_count}" -ne 604 ]; then
+  echo "expected 604 letter layers, found ${letter_count}" >&2
+  exit 1
+fi
+
 while IFS= read -r -d '' sidecar; do
   cp "${sidecar}" "${SIDECARS}/$(basename "${sidecar}")"
 done < <(find "${STAGE}" -type f -name '[0-9][0-9][0-9].words.json' -print0)
@@ -64,6 +77,6 @@ else
   printf '{"source":"%s","asset":"%s","pages":604}\n' "${TAG}" "${FILE}" > assets/qvp/VERSION.json
 fi
 
-echo "Waraq: ${count} pages and atlas.qva installed in assets/qvp"
+echo "Waraq: ${count} pages, ${letter_count} letter layers and atlas.qva installed in assets/qvp"
 echo "Waraq: sidecars staged in ${SIDECARS}"
-echo "Next: fvm dart run tool/build_search_index.dart"
+echo "Next: fvm dart run tool/build_search_index.dart (writes search_index.json and qpc page forms)"

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/adaptive.dart';
 import '../app/providers.dart';
 import '../l10n/app_localizations.dart';
 
@@ -13,14 +14,55 @@ class AboutScreen extends ConsumerWidget {
     final client = ref.watch(qfClientProvider);
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.about)),
+    return AdaptiveScaffold(
+      title: l10n.about,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
         children: [
           Text('Waraq', style: theme.textTheme.headlineSmall),
           const SizedBox(height: 4),
-          Text('Mushaf-first Quran reader', style: theme.textTheme.bodySmall),
+          Text(
+            'Mushaf-first Quran reader · Version 0.1.0 beta',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 24),
+          Text('Built in the open', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 6),
+          Text(
+            'Waraq is completely vibe-coded: every screen, engine adapter and test '
+            'in this app was written by an AI agent from the maintainer\'s prompts.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 4),
+          SelectableText(
+            'https://github.com/pdyq/Waraq',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.primary),
+          ),
+          const SizedBox(height: 4),
+          SelectableText(
+            'Report an issue: https://github.com/pdyq/Waraq/issues',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.primary),
+          ),
+          const SizedBox(height: 10),
+          SelectableText(
+            'Waraq is free software, licensed under the GNU General Public '
+            'License v3.0.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 4),
+          SelectableText(
+            'https://www.gnu.org/licenses/gpl-3.0.html',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.primary),
+          ),
+          const SizedBox(height: 4),
+          SelectableText(
+            'https://waraq-qf.pdyq.fyi/privacy',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.primary),
+          ),
           const SizedBox(height: 24),
           Text(l10n.sources, style: theme.textTheme.titleMedium),
           const SizedBox(height: 10),
@@ -39,6 +81,34 @@ class AboutScreen extends ConsumerWidget {
           SelectableText(
             'https://quran.ws/',
             style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary),
+          ),
+          const SizedBox(height: 8),
+          SelectableText(
+            'Letter division by DigitalKhatt medinamushafanalyzer (commit 056191f), '
+            'MIT licence. Copyright (c) 2023-2026 Digitalkhatt.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 4),
+          SelectableText(
+            'https://github.com/DigitalKhatt/medinamushafanalyzer',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.primary),
+          ),
+          const SizedBox(height: 8),
+          SelectableText(l10n.fontCredit, style: theme.textTheme.bodySmall),
+          const SizedBox(height: 8),
+          SelectableText(
+            'Grammar data: Quranic Arabic Corpus, morphology v0.4 '
+            '(GPL-3.0, © 2011 Kais Dukes), reformatted and extended with a '
+            'per-letter root/affix pattern and segment list (modified 2026-12-15). '
+            'Underlying text: Tanzil Quran Text, Uthmani 1.0.2 (CC BY-ND 3.0).',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 4),
+          SelectableText(
+            'http://corpus.quran.com',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.primary),
           ),
           const SizedBox(height: 20),
           _CreditsBlock(
@@ -111,8 +181,8 @@ class _CreditsBlock extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            title.toUpperCase(),
-            style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.1),
+            title,
+            style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 0.2),
           ),
           const SizedBox(height: 6),
           for (final line in lines)

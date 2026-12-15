@@ -96,6 +96,7 @@ class AyahContent {
     this.translations = const [],
     this.tafsir,
     this.words = const [],
+    this.tajweed,
   });
 
   final String key;
@@ -103,8 +104,11 @@ class AyahContent {
   final VerseTafsir? tafsir;
   final List<WordGloss> words;
 
+  /// Uthmani text with QF's `<tajweed class=...>` tags, when available.
+  final String? tajweed;
+
   bool get isEmpty =>
-      translations.isEmpty && tafsir == null && words.isEmpty;
+      translations.isEmpty && tafsir == null && words.isEmpty && tajweed == null;
 }
 
 @immutable
@@ -113,12 +117,14 @@ class ChapterAudio {
     required this.reciter,
     required this.chapter,
     required this.url,
+    this.duration,
     this.segments = const [],
   });
 
   final int reciter;
   final int chapter;
   final String url;
+  final Duration? duration;
   final List<AudioSegment> segments;
 }
 

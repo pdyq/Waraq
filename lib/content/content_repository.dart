@@ -3,6 +3,8 @@ import 'dart:convert';
 import '../data/database.dart';
 import 'models.dart';
 import 'qf_client.dart';
+import 'quran_text.dart';
+import 'wbw_words.dart';
 
 class ContentRepository {
   ContentRepository({required this.db, required this.client});
@@ -26,7 +28,8 @@ class ContentRepository {
     final complete = cached.translations
             .any((item) => item.edition == translationEdition) &&
         cached.tafsir != null &&
-        cached.words.isNotEmpty;
+        cached.words.isNotEmpty &&
+        cached.tajweed != null;
     if (complete || !allowNetwork || !client.isConfigured) return cached;
 
     try {
@@ -89,23 +92,33 @@ class ContentRepository {
 
     final words = [
       for (final row in db.db.select(
-        'SELECT position, translit, gloss, audio_url FROM words '
+        'SELECT position, arabic, translit, gloss, audio_url FROM words '
         'WHERE ayah_key = ? AND lang = ? ORDER BY position',
         [key, language],
       ))
         WordGloss(
           position: row['position'] as int,
+          arabic: _arabic(row['arabic'] as String?),
           transliteration: row['translit'] as String?,
           gloss: row['gloss'] as String?,
           audioUrl: row['audio_url'] as String?,
         ),
     ];
 
+    final tajweedRows = db.db.select(
+      'SELECT markup FROM ayah_tajweed WHERE ayah_key = ?',
+      [key],
+    );
+    final tajweed = tajweedRows.isEmpty
+        ? null
+        : tajweedRows.first['markup'] as String?;
+
     return AyahContent(
       key: key,
       translations: translations,
       tafsir: tafsir,
       words: words,
+      tajweed: tajweed,
     );
   }
 
@@ -114,7 +127,15 @@ class ContentRepository {
       'SELECT text FROM ayahs WHERE ayah_key = ?',
       [key],
     );
-    return rows.isEmpty ? '' : rows.first['text'] as String;
+    return rows.isEmpty ? '' : normalizeQuranText(rows.first['text'] as String);
+  }
+
+  int? pageOfAyah(String key) {
+    final rows = db.db.select(
+      'SELECT page FROM ayahs WHERE ayah_key = ?',
+      [key],
+    );
+    return rows.isEmpty ? null : rows.first['page'] as int;
   }
 
   String? ayahKeyOnPage(int page, {bool first = true}) {
@@ -134,25 +155,76 @@ class ContentRepository {
           row['ayah_key'] as String,
       ];
 
+  Map<String, String> cachedPageTajweed(int page) {
+    final rows = db.db.select(
+      'SELECT words FROM page_tajweed WHERE page = ?',
+      [page],
+    );
+    if (rows.isEmpty) return const {};
+    final decoded = jsonDecode(rows.first['words'] as String);
+    if (decoded is! Map) return const {};
+    return {
+      for (final entry in decoded.entries)
+        entry.key.toString(): entry.value.toString(),
+    };
+  }
+
+  Future<Map<String, String>> pageTajweed(int page) async {
+    final cached = cachedPageTajweed(page);
+    if (!client.isConfigured) return cached;
+    try {
+      final fresh = await client.pageTajweed(page);
+      if (fresh.isNotEmpty) {
+        db.db.execute(
+          'INSERT INTO page_tajweed(page, words) VALUES(?, ?) '
+          'ON CONFLICT(page) DO UPDATE SET words = excluded.words',
+          [page, jsonEncode(fresh)],
+        );
+        return fresh;
+      }
+      return cached;
+    } on ContentUnavailable {
+      return cached;
+    }
+  }
+
   Future<List<Edition>> editions(
     String kind, {
     String? language,
-    bool forceRefresh = false,
   }) async {
     final cached = _cachedEditions(kind, language: language);
-    if (cached.isNotEmpty && !forceRefresh) return cached;
     if (!client.isConfigured) return cached;
 
     try {
       final fresh = kind == 'tafsir'
           ? await client.tafsirs(language: language)
           : await client.translations(language: language);
-      _storeEditions(kind, fresh);
+      if (fresh.isNotEmpty) {
+        _replaceEditions(kind, fresh, language: language);
+      }
       return _cachedEditions(kind, language: language);
     } on ContentUnavailable {
       if (cached.isNotEmpty) return cached;
       rethrow;
     }
+  }
+
+  void _replaceEditions(
+    String kind,
+    List<Edition> editions, {
+    String? language,
+  }) {
+    if (language == null) {
+      db.db.execute('DELETE FROM editions WHERE kind = ?', [kind]);
+    } else {
+      for (final edition in editions) {
+        db.db.execute(
+          'DELETE FROM editions WHERE kind = ? AND language = ?',
+          [kind, edition.language],
+        );
+      }
+    }
+    _storeEditions(kind, editions);
   }
 
   List<Edition> _cachedEditions(String kind, {String? language}) {
@@ -184,6 +256,14 @@ class ContentRepository {
   }
 
   void _store(AyahContent content, {required String language}) {
+    final tajweed = content.tajweed;
+    if (tajweed != null && tajweed.isNotEmpty) {
+      db.db.execute(
+        'INSERT INTO ayah_tajweed(ayah_key, markup) VALUES(?, ?) '
+        'ON CONFLICT(ayah_key) DO UPDATE SET markup = excluded.markup',
+        [content.key, tajweed],
+      );
+    }
     for (final translation in content.translations) {
       db.db.execute(
         'INSERT INTO translations(ayah_key, edition, lang, text, foot_notes) '
@@ -216,14 +296,15 @@ class ContentRepository {
     }
     for (final word in content.words) {
       db.db.execute(
-        'INSERT INTO words(ayah_key, position, lang, translit, gloss, audio_url) '
-        'VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(ayah_key, position, lang) '
-        'DO UPDATE SET translit = excluded.translit, gloss = excluded.gloss, '
-        'audio_url = excluded.audio_url',
+        'INSERT INTO words(ayah_key, position, lang, arabic, translit, gloss, audio_url) '
+        'VALUES(?, ?, ?, ?, ?, ?, ?) ON CONFLICT(ayah_key, position, lang) '
+        'DO UPDATE SET arabic = excluded.arabic, translit = excluded.translit, '
+        'gloss = excluded.gloss, audio_url = excluded.audio_url',
         [
           content.key,
           word.position,
           language,
+          word.arabic,
           word.transliteration,
           word.gloss,
           word.audioUrl,
@@ -232,3 +313,6 @@ class ContentRepository {
     }
   }
 }
+
+String? _arabic(String? text) =>
+    text == null ? null : stripWaqfMarks(normalizeQuranText(text));
