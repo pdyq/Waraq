@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../content/models.dart';
 import '../data/database.dart';
 
 enum DownloadState { queued, downloading, paused, complete, failed }
@@ -27,6 +29,7 @@ class DownloadRecord {
     required this.progress,
     required this.bytes,
     this.path,
+    this.segments = const [],
   });
 
   final int reciter;
@@ -35,6 +38,7 @@ class DownloadRecord {
   final double progress;
   final int bytes;
   final String? path;
+  final List<AudioSegment> segments;
 
   bool get isReady => state == DownloadState.complete;
 }
@@ -60,7 +64,13 @@ class DownloadManager {
   final Dio _dio;
   final Future<Directory> Function() _directoryResolver;
 
-  final List<({int reciter, int chapter, String url})> _queue = [];
+  final List<
+      ({
+        int reciter,
+        int chapter,
+        String url,
+        List<AudioSegment> segments,
+      })> _queue = [];
   final Map<String, CancelToken> _cancel = {};
   final Set<String> _running = {};
   final StreamController<void> _changes = StreamController.broadcast();
@@ -74,8 +84,8 @@ class DownloadManager {
 
   List<DownloadRecord> all() {
     final rows = db.db.select(
-      'SELECT reciter, chapter, state, progress, bytes, path FROM downloads '
-      'ORDER BY reciter, chapter',
+      'SELECT reciter, chapter, state, progress, bytes, path, segments '
+      'FROM downloads ORDER BY reciter, chapter',
     );
     return [
       for (final row in rows)
@@ -86,14 +96,15 @@ class DownloadManager {
           progress: (row['progress'] as num).toDouble(),
           bytes: row['bytes'] as int,
           path: row['path'] as String?,
+          segments: _parseSegments(row['segments'] as String?),
         ),
     ];
   }
 
   DownloadRecord? record(int reciter, int chapter) {
     final rows = db.db.select(
-      'SELECT reciter, chapter, state, progress, bytes, path FROM downloads '
-      'WHERE reciter = ? AND chapter = ?',
+      'SELECT reciter, chapter, state, progress, bytes, path, segments '
+      'FROM downloads WHERE reciter = ? AND chapter = ?',
       [reciter, chapter],
     );
     if (rows.isEmpty) return null;
@@ -105,24 +116,45 @@ class DownloadManager {
       progress: (row['progress'] as num).toDouble(),
       bytes: row['bytes'] as int,
       path: row['path'] as String?,
+      segments: _parseSegments(row['segments'] as String?),
     );
   }
 
-  Future<String?> localPath(int reciter, int chapter) async {
+  Future<ChapterAudio?> localAudio(int reciter, int chapter) async {
     final current = record(reciter, chapter);
     if (current == null || !current.isReady || current.path == null) {
       return null;
     }
     final file = File(current.path!);
-    return await file.exists() ? file.path : null;
+    if (!await file.exists()) return null;
+    return ChapterAudio(
+      reciter: reciter,
+      chapter: chapter,
+      url: file.path,
+      duration: current.segments.isEmpty
+          ? null
+          : Duration(milliseconds: current.segments.last.endMs),
+      segments: current.segments,
+    );
   }
 
-  Future<void> enqueue(int reciter, int chapter, String url) async {
+  Future<void> enqueue(
+    int reciter,
+    int chapter,
+    String url, {
+    List<AudioSegment> segments = const [],
+  }) async {
     final existing = record(reciter, chapter);
     if (existing?.state == DownloadState.downloading) return;
     _upsert(reciter, chapter, DownloadState.queued, 0, existing?.bytes ?? 0,
-        existing?.path);
-    _queue.add((reciter: reciter, chapter: chapter, url: url));
+        existing?.path,
+        segments: segments);
+    _queue.add((
+      reciter: reciter,
+      chapter: chapter,
+      url: url,
+      segments: segments,
+    ));
     _notify();
     _pump();
   }
@@ -160,14 +192,21 @@ class DownloadManager {
       final key = downloadKey(job.reciter, job.chapter);
       if (_running.contains(key)) continue;
       _running.add(key);
-      unawaited(_download(job.reciter, job.chapter, job.url).whenComplete(() {
+      unawaited(
+          _download(job.reciter, job.chapter, job.url, job.segments)
+              .whenComplete(() {
         _running.remove(key);
         _pump();
       }));
     }
   }
 
-  Future<void> _download(int reciter, int chapter, String url) async {
+  Future<void> _download(
+    int reciter,
+    int chapter,
+    String url,
+    List<AudioSegment> segments,
+  ) async {
     final key = downloadKey(reciter, chapter);
     final token = CancelToken();
     _cancel[key] = token;
@@ -180,7 +219,8 @@ class DownloadManager {
     final file = File(path);
     var existingBytes = await file.exists() ? await file.length() : 0;
 
-    _upsert(reciter, chapter, DownloadState.downloading, 0, existingBytes, path);
+    _upsert(reciter, chapter, DownloadState.downloading, 0, existingBytes, path,
+        segments: segments);
     _notify();
 
     try {
@@ -226,7 +266,8 @@ class DownloadManager {
       }
       await sink.flush();
       await sink.close();
-      _upsert(reciter, chapter, DownloadState.complete, 1, written, path);
+      _upsert(reciter, chapter, DownloadState.complete, 1, written, path,
+          segments: segments);
       _notify();
     } on DioException catch (error) {
       final cancelled = CancelToken.isCancel(error);
@@ -254,16 +295,63 @@ class DownloadManager {
     DownloadState state,
     double progress,
     int bytes,
-    String? path,
-  ) {
+    String? path, {
+    List<AudioSegment>? segments,
+  }) {
     db.db.execute(
-      'INSERT INTO downloads(reciter, chapter, path, bytes, state, progress) '
-      'VALUES(?, ?, ?, ?, ?, ?) ON CONFLICT(reciter, chapter) DO UPDATE SET '
-      'path = excluded.path, bytes = excluded.bytes, state = excluded.state, '
-      'progress = excluded.progress',
-      [reciter, chapter, path, bytes, state.name, progress],
+      'INSERT INTO downloads(reciter, chapter, path, bytes, state, progress, '
+      'segments) VALUES(?, ?, ?, ?, ?, ?, ?) ON CONFLICT(reciter, chapter) '
+      'DO UPDATE SET path = excluded.path, bytes = excluded.bytes, '
+      'state = excluded.state, progress = excluded.progress, '
+      'segments = COALESCE(excluded.segments, downloads.segments)',
+      [
+        reciter,
+        chapter,
+        path,
+        bytes,
+        state.name,
+        progress,
+        segments == null ? null : _encodeSegments(segments),
+      ],
     );
   }
+
+  static List<AudioSegment> _parseSegments(String? raw) {
+    if (raw == null || raw.isEmpty) return const [];
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) return const [];
+    return [
+      for (final item in decoded)
+        if (item is Map<String, Object?>)
+          AudioSegment(
+            ayah: (item['a'] as num).toInt(),
+            startMs: (item['s'] as num).toInt(),
+            endMs: (item['e'] as num).toInt(),
+            words: [
+              for (final word in (item['w'] as List? ?? const []))
+                if (word is Map<String, Object?>)
+                  WordSegment(
+                    position: (word['p'] as num).toInt(),
+                    startMs: (word['s'] as num).toInt(),
+                    endMs: (word['e'] as num).toInt(),
+                  ),
+            ],
+          ),
+    ];
+  }
+
+  static String _encodeSegments(List<AudioSegment> segments) => jsonEncode([
+        for (final segment in segments)
+          {
+            'a': segment.ayah,
+            's': segment.startMs,
+            'e': segment.endMs,
+            'w': [
+              for (final word in segment.words)
+                {'p': word.position, 's': word.startMs, 'e': word.endMs},
+            ],
+          },
+      ]);
 
   void _notify() {
     if (!_changes.isClosed) _changes.add(null);

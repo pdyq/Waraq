@@ -24,10 +24,37 @@ void main() {
     expect(timeline.at(const Duration(milliseconds: 6000))?.ayah, 2);
   });
 
-  test('boundaries are inclusive of the segment start', () {
+  test('a boundary belongs to the segment that starts there', () {
     final timeline = ChapterTimeline(segments);
-    expect(timeline.at(const Duration(milliseconds: 4000))?.ayah, 1);
+    expect(timeline.at(const Duration(milliseconds: 3999))?.ayah, 1);
+    expect(timeline.at(const Duration(milliseconds: 4000))?.ayah, 2);
     expect(timeline.at(const Duration(milliseconds: 4001))?.ayah, 2);
+  });
+
+  test('a gap between words keeps the preceding word highlighted', () {
+    final timeline = ChapterTimeline([
+      const AudioSegment(
+        ayah: 1,
+        startMs: 0,
+        endMs: 3000,
+        words: [
+          WordSegment(position: 1, startMs: 100, endMs: 900),
+          WordSegment(position: 2, startMs: 1200, endMs: 2500),
+        ],
+      ),
+    ]);
+    expect(
+      timeline.at(const Duration(milliseconds: 1000))?.wordPosition,
+      1,
+    );
+    expect(
+      timeline.at(const Duration(milliseconds: 1200))?.wordPosition,
+      2,
+    );
+    expect(
+      timeline.at(const Duration(milliseconds: 2700))?.wordPosition,
+      2,
+    );
   });
 
   test('clamps outside the timeline', () {

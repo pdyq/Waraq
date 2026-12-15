@@ -1,23 +1,26 @@
 const int kMadaniPageCount = 604;
 
+/// The spread holding [page]. Pages pair as printed in the muṣḥaf: the opening
+/// page (odd) sits on the right and the facing page (even) on the left, so
+/// `(1,2)`, `(3,4)`, … — Fatiha shares its spread with the start of al-Baqarah.
 int spreadIndexForPage(int page) {
   if (page < 1 || page > kMadaniPageCount) {
     throw RangeError.range(page, 1, kMadaniPageCount, 'page');
   }
-  if (page == 1) return 0;
-  return 1 + (page - 2) ~/ 2;
+  return (page - 1) ~/ 2;
 }
 
-int spreadCount() => 1 + ((kMadaniPageCount - 1) / 2).ceil();
+int spreadCount() => (kMadaniPageCount + 1) ~/ 2;
 
+/// The pages of spread [index], the odd page first so it draws on the right in
+/// an RTL row.
 List<int> pagesForSpreadIndex(int index) {
   if (index < 0 || index >= spreadCount()) {
     throw RangeError.range(index, 0, spreadCount() - 1, 'index');
   }
-  if (index == 0) return const [1];
-  final right = index * 2;
-  if (right >= kMadaniPageCount) return const [kMadaniPageCount];
-  return [right, right + 1];
+  final right = index * 2 + 1;
+  final left = right + 1;
+  return left > kMadaniPageCount ? [right] : [right, left];
 }
 
 int firstPageOfSpreadIndex(int index) => pagesForSpreadIndex(index).first;

@@ -22,3 +22,47 @@ double normalizeZoomFactor({
   if (factor < minFactor) return 1;
   return factor > maxFactor ? maxFactor : factor;
 }
+
+/// A rectangle in the layout's viewport coordinates (the units `QvpLayout`
+/// offsets and scales page units into, before the controller's fit/zoom).
+class InkBounds {
+  const InkBounds({
+    required this.left,
+    required this.top,
+    required this.right,
+    required this.bottom,
+  });
+
+  final double left, top, right, bottom;
+
+  double get width => right - left;
+  double get height => bottom - top;
+  double get centerX => (left + right) / 2;
+  double get centerY => (top + bottom) / 2;
+
+  InkBounds union(InkBounds other) => InkBounds(
+        left: left < other.left ? left : other.left,
+        top: top < other.top ? top : other.top,
+        right: right > other.right ? right : other.right,
+        bottom: bottom > other.bottom ? bottom : other.bottom,
+      );
+}
+
+/// The controller view that maps [bounds] (layout px) onto the centre of the
+/// viewport at [scale].
+///
+/// The final widget position is `offset + scale * layout`, so putting the ink
+/// centre at the viewport centre means `offset = viewportCentre - scale * centre`.
+/// This centres the whole visible block — surah name and ayahs together — rather
+/// than only the ayah lines.
+({double scale, double offsetX, double offsetY}) centeredView({
+  required double scale,
+  required InkBounds bounds,
+  required double viewportWidth,
+  required double viewportHeight,
+}) =>
+    (
+      scale: scale,
+      offsetX: viewportWidth / 2 - scale * bounds.centerX,
+      offsetY: viewportHeight / 2 - scale * bounds.centerY,
+    );

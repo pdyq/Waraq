@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../content/models.dart';
 import '../content/qf_client.dart';
+import '../core/quran_meta.dart';
 import 'download_manager.dart';
+import 'playback_range.dart';
 import 'timeline.dart';
 
 @immutable
@@ -18,6 +21,7 @@ class PlaybackSnapshot {
     this.position = Duration.zero,
     this.duration = Duration.zero,
     this.cursor,
+    this.range,
     this.error,
     this.buffering = false,
   });
@@ -28,6 +32,7 @@ class PlaybackSnapshot {
   final Duration position;
   final Duration duration;
   final AudioCursor? cursor;
+  final PlaybackRange? range;
   final String? error;
   final bool buffering;
 
@@ -38,6 +43,9 @@ class PlaybackSnapshot {
     Duration? position,
     Duration? duration,
     AudioCursor? cursor,
+    bool clearCursor = false,
+    PlaybackRange? range,
+    bool clearRange = false,
     String? error,
     bool? buffering,
     bool clearError = false,
@@ -48,7 +56,8 @@ class PlaybackSnapshot {
       playing: playing ?? this.playing,
       position: position ?? this.position,
       duration: duration ?? this.duration,
-      cursor: cursor ?? this.cursor,
+      cursor: clearCursor ? null : (cursor ?? this.cursor),
+      range: clearRange ? null : (range ?? this.range),
       error: clearError ? null : (error ?? this.error),
       buffering: buffering ?? this.buffering,
     );
@@ -58,21 +67,35 @@ class PlaybackSnapshot {
 class WaraqAudioHandler extends BaseAudioHandler with SeekHandler {
   WaraqAudioHandler(this.player) {
     player.playbackEventStream.listen(
-      _broadcast,
+      (_) => publishState(),
       onError: (Object error, StackTrace stack) {},
     );
   }
 
   final AudioPlayer player;
 
-  void _broadcast(PlaybackEvent event) {
+  /// Cover artwork shown on the lock screen and media panel.
+  Uri? artUri;
+
+  Future<void> Function()? onSkipNext;
+  Future<void> Function()? onSkipPrevious;
+  Future<void> Function()? onStop;
+
+  /// Pushes the current player state to the system media controls. Controls
+  /// include one-ayah stepping and stop; the compact Android view keeps
+  /// previous / play-pause / next.
+  void publishState() {
+    if (mediaItem.value == null) return;
     playbackState.add(
       PlaybackState(
         controls: [
+          MediaControl.skipToPrevious,
           if (player.playing) MediaControl.pause else MediaControl.play,
+          MediaControl.skipToNext,
+          MediaControl.stop,
         ],
         systemActions: const {MediaAction.seek},
-        androidCompactActionIndices: const [0],
+        androidCompactActionIndices: const [0, 1, 2],
         processingState: switch (player.processingState) {
           ProcessingState.idle => AudioProcessingState.idle,
           ProcessingState.loading => AudioProcessingState.loading,
@@ -84,7 +107,20 @@ class WaraqAudioHandler extends BaseAudioHandler with SeekHandler {
         updatePosition: player.position,
         bufferedPosition: player.bufferedPosition,
         speed: player.speed,
-        queueIndex: event.currentIndex,
+        queueIndex: player.currentIndex,
+      ),
+    );
+  }
+
+  /// Clears the media controls without going through [stop], so internal
+  /// resets do not re-enter the controller's stop callback.
+  void resetState() {
+    mediaItem.add(null);
+    playbackState.add(
+      PlaybackState(
+        controls: const [],
+        processingState: AudioProcessingState.idle,
+        playing: false,
       ),
     );
   }
@@ -99,9 +135,20 @@ class WaraqAudioHandler extends BaseAudioHandler with SeekHandler {
   Future<void> seek(Duration position) => player.seek(position);
 
   @override
+  Future<void> skipToNext() async {
+    await onSkipNext?.call();
+  }
+
+  @override
+  Future<void> skipToPrevious() async {
+    await onSkipPrevious?.call();
+  }
+
+  @override
   Future<void> stop() async {
     await player.stop();
     await super.stop();
+    await onStop?.call();
   }
 }
 
@@ -110,7 +157,11 @@ class AudioController {
     required this.handler,
     required this.client,
     required this.downloads,
-  }) {
+    String Function(int reciter)? reciterName,
+  }) : _reciterName = reciterName {
+    handler.onSkipNext = () => step(1);
+    handler.onSkipPrevious = () => step(-1);
+    handler.onStop = clear;
     _positionSub = handler.player.positionStream.listen(_onPosition);
     handler.player.playerStateStream.listen((state) {
       _emit(
@@ -122,75 +173,152 @@ class AudioController {
       );
     });
     handler.player.durationStream.listen((duration) {
-      if (duration != null) _emit(_snapshot.copyWith(duration: duration));
+      if (duration != null && _snapshot.chapter != null) {
+        _emit(_snapshot.copyWith(duration: duration));
+      }
+    });
+    _processingSub = handler.player.processingStateStream.listen((state) {
+      if (state == ProcessingState.completed) _onCompleted();
     });
   }
 
   final WaraqAudioHandler handler;
   final QfClient client;
   final DownloadManager downloads;
+  final String Function(int reciter)? _reciterName;
 
   PlaybackSnapshot _snapshot = const PlaybackSnapshot();
   final StreamController<PlaybackSnapshot> _states =
       StreamController.broadcast();
   ChapterTimeline _timeline = ChapterTimeline(const []);
   StreamSubscription<Duration>? _positionSub;
+  StreamSubscription<ProcessingState>? _processingSub;
+  PlaybackRange? _range;
+  int? _rangeEndMs;
+  bool _handlingEnd = false;
+  bool _rangeCompleted = false;
+  int _loadSeq = 0;
+  bool _loading = false;
+  bool _seeking = false;
 
   PlaybackSnapshot get snapshot => _snapshot;
 
   Stream<PlaybackSnapshot> get states => _states.stream;
 
+  static bool _askedNotificationPermission = false;
+
+  static Future<void> _ensureNotificationPermission() async {
+    if (_askedNotificationPermission) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    _askedNotificationPermission = true;
+    try {
+      await const MethodChannel('app.waraq/system')
+          .invokeMethod<bool>('requestNotificationPermission');
+    } on Object {
+      // Playback still works if the permission prompt is unavailable.
+    }
+  }
+
   Future<void> playChapter(
     int chapter, {
     required int reciter,
     int? startAyah,
+    PlaybackRange? range,
+    bool autoplay = true,
   }) async {
+    unawaited(_ensureNotificationPermission());
+    final seq = ++_loadSeq;
+    _loading = true;
+    _range = range;
+    _handlingEnd = false;
+    _rangeCompleted = false;
+    _timeline = ChapterTimeline(const []);
+    _rangeEndMs = null;
     try {
       _emit(_snapshot.copyWith(
         chapter: chapter,
         reciter: reciter,
         buffering: true,
+        clearCursor: true,
         clearError: true,
+        range: range,
+        clearRange: range == null,
       ));
 
-      final local = await downloads.localPath(reciter, chapter);
-      final audio = local == null
-          ? await client.chapterAudio(reciter, chapter)
-          : ChapterAudio(
-              reciter: reciter,
-              chapter: chapter,
-              url: local,
-              segments: const [],
-            );
-      _timeline = ChapterTimeline(audio.segments);
-
+      final local = await downloads.localAudio(reciter, chapter);
+      final audio = local ?? await client.chapterAudio(reciter, chapter);
+      if (seq != _loadSeq) return;
+      final timeline = ChapterTimeline(audio.segments);
       await handler.player.setUrl(audio.url);
+      if (seq != _loadSeq) return;
+      _timeline = timeline;
+      _rangeEndMs = range != null &&
+              range.toSurah == chapter &&
+              !_timeline.isEmpty
+          ? _timeline.segmentEndFor(range.toAyah)
+          : null;
+
+      final meta = surahMeta(chapter);
       handler.mediaItem.add(
         MediaItem(
           id: '$reciter/$chapter',
-          title: 'Surah $chapter',
-          artist: 'Reciter $reciter',
+          album: 'Waraq',
+          title: '${meta.latin} · ${meta.arabic}',
+          artist: _reciterName?.call(reciter) ?? '',
+          artUri: handler.artUri,
+          duration: audio.duration,
         ),
       );
+      handler.publishState();
 
       final startMs = startAyah == null
           ? 0
           : _timeline.segmentStartFor(startAyah);
+      final startPosition = Duration(milliseconds: startMs);
       if (startMs > 0) {
-        await handler.player.seek(Duration(milliseconds: startMs));
+        await handler.player.seek(startPosition);
+        if (seq != _loadSeq) return;
       }
       _emit(_snapshot.copyWith(
         chapter: chapter,
         reciter: reciter,
         buffering: false,
+        position: startPosition,
+        duration: audio.duration ?? Duration.zero,
         clearError: true,
+        cursor: startAyah == null ? null : _timeline.at(startPosition),
+        clearCursor: startAyah == null,
+        range: range,
+        clearRange: range == null,
       ));
-      unawaited(handler.player.play());
+      _loading = false;
+      if (autoplay) unawaited(handler.player.play());
     } on ContentUnavailable catch (error) {
-      _emit(_snapshot.copyWith(buffering: false, error: error.message));
+      if (seq != _loadSeq) return;
+      await _fail(error.message);
     } on Object catch (error) {
-      _emit(_snapshot.copyWith(buffering: false, error: error.toString()));
+      if (seq != _loadSeq) return;
+      await _fail(error.toString());
+    } finally {
+      if (seq == _loadSeq) _loading = false;
     }
+  }
+
+  Future<void> _fail(String message) async {
+    _loading = false;
+    _seeking = false;
+    _range = null;
+    _rangeEndMs = null;
+    _handlingEnd = false;
+    _rangeCompleted = false;
+    _timeline = ChapterTimeline(const []);
+    try {
+      await handler.player.stop();
+    } on Object {
+      // The failed load may have left the player in an unusable state.
+    }
+    handler.resetState();
+    _emit(PlaybackSnapshot(error: message));
   }
 
   Future<void> playAyah(int chapter, int ayah, {required int reciter}) {
@@ -200,26 +328,240 @@ class AudioController {
   Future<void> toggle() async {
     if (handler.player.playing) {
       await handler.player.pause();
-    } else {
-      await handler.player.play();
+      return;
     }
+    final range = _range;
+    if (_rangeCompleted && range != null) {
+      _rangeCompleted = false;
+      final reciter = _snapshot.reciter;
+      if (_snapshot.chapter != range.fromSurah && reciter != null) {
+        await playChapter(
+          range.fromSurah,
+          reciter: reciter,
+          startAyah: range.fromAyah,
+          range: range,
+        );
+        return;
+      }
+      await handler.player.seek(
+        Duration(milliseconds: _timeline.segmentStartFor(range.fromAyah)),
+      );
+    }
+    await handler.player.play();
   }
 
   Future<void> seekToAyah(int ayah) async {
     if (_timeline.isEmpty) return;
-    await handler.player.seek(
-      Duration(milliseconds: _timeline.segmentStartFor(ayah)),
-    );
+    _rangeCompleted = false;
+    final position =
+        Duration(milliseconds: _timeline.segmentStartFor(ayah));
+    _seeking = true;
+    try {
+      await handler.player.seek(position);
+      _emit(_snapshot.copyWith(
+        position: position,
+        cursor: _timeline.at(position) ?? AudioCursor(ayah: ayah),
+      ));
+    } finally {
+      _seeking = false;
+    }
+  }
+
+  Future<void> seekTo(Duration position) async {
+    _rangeCompleted = false;
+    _seeking = true;
+    try {
+      await handler.player.seek(position);
+      _emit(_snapshot.copyWith(
+        position: position,
+        cursor: _timeline.at(position) ?? _snapshot.cursor,
+      ));
+    } finally {
+      _seeking = false;
+    }
+  }
+
+  /// Moves one ayah, wrapping across surah boundaries (1:1 ↔ 114:last).
+  /// Stepping outside the active range drops the range.
+  Future<void> step(int delta) async {
+    final state = _snapshot;
+    final chapter = state.chapter;
+    final reciter = state.reciter;
+    if (chapter == null || reciter == null) return;
+    final currentAyah = state.cursor?.ayah ?? 1;
+    final target = wrappedAyahStep(chapter, currentAyah, delta);
+    final range = _range;
+    final outside = range != null &&
+        (compareAyahPositions(
+                  target.surah,
+                  target.ayah,
+                  range.fromSurah,
+                  range.fromAyah,
+                ) <
+                0 ||
+            compareAyahPositions(
+                  target.surah,
+                  target.ayah,
+                  range.toSurah,
+                  range.toAyah,
+                ) >
+                0);
+    if (outside) {
+      _range = null;
+      _rangeEndMs = null;
+      _rangeCompleted = false;
+    }
+    if (target.surah == chapter) {
+      _rangeCompleted = false;
+      await seekToAyah(target.ayah);
+      if (outside) _emit(_snapshot.copyWith(clearRange: true));
+    } else {
+      await playChapter(
+        target.surah,
+        reciter: reciter,
+        startAyah: target.ayah,
+        range: outside ? null : range,
+        autoplay: state.playing,
+      );
+    }
+  }
+
+  /// Stops playback and forgets the chapter, cursor and range.
+  Future<void> clear() async {
+    _loadSeq++;
+    _loading = false;
+    _seeking = false;
+    _range = null;
+    _rangeEndMs = null;
+    _handlingEnd = false;
+    _rangeCompleted = false;
+    _timeline = ChapterTimeline(const []);
+    await handler.player.stop();
+    handler.resetState();
+    _emit(const PlaybackSnapshot());
   }
 
   Future<void> setSpeed(double speed) => handler.player.setSpeed(speed);
 
   void _onPosition(Duration position) {
+    if (_snapshot.chapter == null || _loading || _seeking) return;
+    final end = _rangeEndMs;
+    if (end != null &&
+        position.inMilliseconds >= end &&
+        !_handlingEnd &&
+        !_rangeCompleted) {
+      unawaited(_handleRangeEnd());
+    } else if (end == null &&
+        _snapshot.duration > Duration.zero &&
+        position >= _snapshot.duration &&
+        !_handlingEnd &&
+        !_rangeCompleted) {
+      // Some streams stop emitting positions at the very end without a
+      // ProcessingState.completed transition; roll over explicitly.
+      _onCompleted();
+      return;
+    }
     final cursor = _timeline.at(position);
     _emit(_snapshot.copyWith(
       position: position,
       cursor: cursor ?? _snapshot.cursor,
     ));
+  }
+
+  /// The range's final ayah finished: loop back when repeating, else pause.
+  Future<void> _handleRangeEnd() async {
+    _handlingEnd = true;
+    try {
+      final range = _range;
+      final reciter = _snapshot.reciter;
+      final chapter = _snapshot.chapter;
+      if (range != null && range.repeat && reciter != null) {
+        if (chapter == range.fromSurah) {
+          await handler.player.seek(
+            Duration(milliseconds: _timeline.segmentStartFor(range.fromAyah)),
+          );
+          await handler.player.play();
+        } else {
+          await playChapter(
+            range.fromSurah,
+            reciter: reciter,
+            startAyah: range.fromAyah,
+            range: range,
+          );
+        }
+      } else {
+        _rangeCompleted = true;
+        await handler.player.pause();
+      }
+    } finally {
+      _handlingEnd = false;
+    }
+  }
+
+  void _onCompleted() {
+    if (_handlingEnd || _rangeCompleted) return;
+    _handlingEnd = true;
+    unawaited(
+      _advanceAfterCompletion().whenComplete(() {
+        _handlingEnd = false;
+      }),
+    );
+  }
+
+  /// Plays endlessly by default: a finished surah rolls into the next one
+  /// (wrapping at 114). A range advances through its surahs and only loops when
+  /// marked repeat.
+  Future<void> _advanceAfterCompletion() async {
+    final chapter = _snapshot.chapter;
+    final reciter = _snapshot.reciter;
+    if (chapter == null || reciter == null) return;
+    final range = _range;
+    if (range == null) {
+      await _playAdvance(chapter == 114 ? 1 : chapter + 1, reciter);
+      return;
+    }
+    if (chapter < range.toSurah) {
+      await _playAdvance(
+        chapter + 1,
+        reciter,
+        startAyah: 1,
+        range: range,
+      );
+      return;
+    }
+    if (range.repeat) {
+      await _playAdvance(
+        range.fromSurah,
+        reciter,
+        startAyah: range.fromAyah,
+        range: range,
+      );
+    } else {
+      _rangeCompleted = true;
+    }
+  }
+
+  /// Automatic transitions retry once: a single transient content failure
+  /// should not stop an endless session.
+  Future<bool> _playAdvance(
+    int chapter,
+    int reciter, {
+    int? startAyah,
+    PlaybackRange? range,
+  }) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await playChapter(
+        chapter,
+        reciter: reciter,
+        startAyah: startAyah,
+        range: range,
+      );
+      if (_snapshot.error == null) return true;
+      if (attempt == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+      }
+    }
+    return false;
   }
 
   void _emit(PlaybackSnapshot snapshot) {
@@ -229,6 +571,7 @@ class AudioController {
 
   Future<void> dispose() async {
     await _positionSub?.cancel();
+    await _processingSub?.cancel();
     await _states.close();
     await handler.player.dispose();
   }

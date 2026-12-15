@@ -39,7 +39,7 @@ class ChapterTimeline {
       return AudioCursor(ayah: _segments.first.ayah, offsetMs: ms);
     }
     for (final segment in _segments) {
-      if (ms >= segment.startMs && ms <= segment.endMs) {
+      if (ms >= segment.startMs && ms < segment.endMs) {
         return AudioCursor(
           ayah: segment.ayah,
           wordPosition: _wordAt(segment, ms),
@@ -58,10 +58,19 @@ class ChapterTimeline {
     return startMs;
   }
 
-  int? _wordAt(AudioSegment segment, int ms) {
-    for (final word in segment.words) {
-      if (ms >= word.startMs && ms <= word.endMs) return word.position;
+  int segmentEndFor(int ayah) {
+    for (final segment in _segments) {
+      if (segment.ayah == ayah) return segment.endMs;
     }
-    return null;
+    return endMs;
+  }
+
+  int? _wordAt(AudioSegment segment, int ms) {
+    int? current;
+    for (final word in segment.words) {
+      if (ms >= word.startMs && ms < word.endMs) return word.position;
+      if (ms >= word.startMs) current = word.position;
+    }
+    return current;
   }
 }

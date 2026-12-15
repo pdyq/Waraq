@@ -1,9 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart'
+    show CupertinoListSection, CupertinoListTile, CupertinoSearchTextField;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/adaptive.dart';
+import '../app/app_icons.dart';
 import '../app/providers.dart';
+import '../app/theme.dart';
 import '../core/quran_meta.dart';
 import '../core/refs.dart';
 import '../l10n/app_localizations.dart';
@@ -68,7 +73,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final ayah = AyahRef.parse(hit.ayahKey);
     ref.read(readerProvider.notifier).setPage(hit.page);
     ref.read(readerProvider.notifier).selectAyah(ayah);
-    ref.read(jumpRequestProvider.notifier).state = hit.page;
+    ref.read(jumpRequestProvider.notifier).state = JumpRequest(hit.page);
     Navigator.of(context).pop();
   }
 
@@ -76,39 +81,45 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final page =
         ref.read(mushafEngineProvider).atlas.pageOfSurah(surah.number);
     ref.read(readerProvider.notifier).setPage(page);
-    ref.read(jumpRequestProvider.notifier).state = page;
+    ref.read(jumpRequestProvider.notifier).state = JumpRequest(page);
     Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: TextField(
-          controller: _controller,
-          autofocus: true,
-          textInputAction: TextInputAction.search,
-          onChanged: _onChanged,
-          onSubmitted: _run,
-          decoration: InputDecoration(
-            hintText: l10n.searchHint,
-            border: InputBorder.none,
-          ),
-        ),
-        actions: [
-          if (_controller.text.isNotEmpty)
-            IconButton(
-              tooltip: l10n.close,
-              onPressed: () {
-                _controller.clear();
-                _run('');
-              },
-              icon: const Icon(Icons.clear),
+    final searchField = useCupertino
+        ? CupertinoSearchTextField(
+            controller: _controller,
+            autofocus: true,
+            placeholder: l10n.searchHint,
+            onChanged: _onChanged,
+            onSubmitted: _run,
+          )
+        : TextField(
+            controller: _controller,
+            autofocus: true,
+            textInputAction: TextInputAction.search,
+            onChanged: _onChanged,
+            onSubmitted: _run,
+            decoration: InputDecoration(
+              hintText: l10n.searchHint,
+              border: InputBorder.none,
             ),
-        ],
-      ),
+          );
+    return AdaptiveScaffold(
+      middle: searchField,
+      actions: [
+        if (!useCupertino && _controller.text.isNotEmpty)
+          IconButton(
+            tooltip: l10n.close,
+            onPressed: () {
+              _controller.clear();
+              _run('');
+            },
+            icon: const Icon(AppIcons.clear),
+          ),
+      ],
       body: _buildBody(l10n),
     );
   }
@@ -134,6 +145,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     if (_hits.isEmpty && _surahs.isEmpty) {
       return Center(child: Text(l10n.noResults));
     }
+    if (useCupertino) return _cupertinoResults(l10n);
     return ListView(
       children: [
         if (_surahs.isNotEmpty) ...[
@@ -146,8 +158,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     style: const TextStyle(fontSize: 10.5)),
               ),
               title: Text(surah.latin),
-              subtitle: Text(surah.arabic,
-                  textDirection: TextDirection.rtl),
+              subtitle: Text(
+                  surah.arabic,
+                  textDirection: TextDirection.rtl,
+                  style: const TextStyle(fontFamily: kArabicFontFamily),
+                ),
               onTap: () => _openSurah(surah),
             ),
         ],
@@ -160,12 +175,59 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 textDirection: TextDirection.rtl,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 17, height: 1.7),
+                style: const TextStyle(
+                  fontFamily: kArabicFontFamily,
+                  fontSize: 18,
+                  height: 1.7,
+                ),
               ),
               subtitle: Text('${hit.ayahKey} · ${l10n.page} ${hit.page}'),
               onTap: () => _open(hit),
             ),
         ],
+      ],
+    );
+  }
+
+  Widget _cupertinoResults(AppLocalizations l10n) {
+    return ListView(
+      children: [
+        if (_surahs.isNotEmpty)
+          CupertinoListSection.insetGrouped(
+            header: Text(l10n.surah),
+            children: [
+              for (final surah in _surahs.take(6))
+                CupertinoListTile(
+                  leading: Text('${surah.number}'),
+                  title: Text(surah.latin),
+                  subtitle: Text(
+                      surah.arabic,
+                      textDirection: TextDirection.rtl,
+                      style: const TextStyle(fontFamily: kArabicFontFamily),
+                    ),
+                  onTap: () => _openSurah(surah),
+                ),
+            ],
+          ),
+        if (_hits.isNotEmpty)
+          CupertinoListSection.insetGrouped(
+            header: Text(l10n.ayahRange),
+            children: [
+              for (final hit in _hits)
+                CupertinoListTile(
+                  title: Text(
+                    hit.text,
+                    textDirection: TextDirection.rtl,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontFamily: kArabicFontFamily),
+                  ),
+                  subtitle: Text('${hit.ayahKey} · ${l10n.page} ${hit.page}'),
+                  onTap: () => _open(hit),
+                ),
+            ],
+          ),
+        const SizedBox(height: 24),
       ],
     );
   }
@@ -181,9 +243,9 @@ class _SectionHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
       child: Text(
-        text.toUpperCase(),
+        text,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              letterSpacing: 1.2,
+              letterSpacing: 0.2,
             ),
       ),
     );

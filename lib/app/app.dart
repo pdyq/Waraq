@@ -1,25 +1,86 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/settings.dart';
 import '../l10n/app_localizations.dart';
+import 'adaptive.dart';
 import 'providers.dart';
 import 'router.dart';
 import 'theme.dart';
 
-class WaraqApp extends ConsumerWidget {
+class WaraqApp extends ConsumerStatefulWidget {
   const WaraqApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WaraqApp> createState() => _WaraqAppState();
+}
+
+class _WaraqAppState extends ConsumerState<WaraqApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refreshAccent();
+  }
+
+  /// The system accent can change in Settings while the app is backgrounded.
+  Future<void> _refreshAccent() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final value = await const MethodChannel('app.waraq/system')
+          .invokeMethod<int>('accentColor');
+      if (!mounted || value == null) return;
+      final color = Color(value | 0xFF000000);
+      if (ref.read(systemAccentProvider) != color) {
+        ref.read(systemAccentProvider.notifier).state = color;
+      }
+    } on Object {
+      // Keep the previous accent if the platform channel is unavailable.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final router = ref.watch(routerProvider);
+    // The mushaf paper theme drives the whole app's brightness. We don't follow
+    // the system light/dark setting: paper and sepia read as light, night reads
+    // as dark.
+    final brightness = settings.theme == PaperTheme.night
+        ? Brightness.dark
+        : Brightness.light;
+    final accent = useCupertino
+        ? null
+        : (ref.watch(systemAccentProvider) ?? kAndroidAccentFallback);
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
       routerConfig: router,
-      theme: buildWaraqTheme(brightness: Brightness.light),
-      darkTheme: buildWaraqTheme(brightness: Brightness.dark),
+      theme: buildWaraqTheme(
+        brightness: brightness,
+        paper: settings.theme,
+        arabicUi: settings.uiLanguage == 'ar',
+        accent: accent,
+      ),
+      themeMode: ThemeMode.light,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(platformBrightness: brightness),
+        child: child!,
+      ),
       locale: Locale(settings.uiLanguage),
       localizationsDelegates: const [
         AppLocalizations.delegate,

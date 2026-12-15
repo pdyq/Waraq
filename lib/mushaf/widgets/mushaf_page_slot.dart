@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../ayah/tajweed_colors.dart';
 import '../../app/theme.dart';
 import '../../core/refs.dart';
+import '../../l10n/app_localizations.dart';
 import '../engine/mushaf_engine.dart';
 
 class MushafPageSlot extends ConsumerWidget {
@@ -15,6 +18,7 @@ class MushafPageSlot extends ConsumerWidget {
     required this.showPageNumber,
     required this.onTap,
     required this.onAyahLongPress,
+    this.onAyahTap,
     this.activeAyah,
   });
 
@@ -24,11 +28,23 @@ class MushafPageSlot extends ConsumerWidget {
   final bool showPageNumber;
   final VoidCallback onTap;
   final ValueChanged<AyahHit> onAyahLongPress;
+  final ValueChanged<AyahHit>? onAyahTap;
   final AyahRef? activeAyah;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final handle = ref.watch(pageHandleProvider(page));
+    final playback = ref.watch(playbackPositionProvider).valueOrNull;
+    final settings = ref.watch(settingsProvider);
+    final tajweedOn = settings.tajweedColors && settings.tajweedMushaf;
+    final tajweedMarkup = tajweedOn
+        ? ref.watch(tajweedPageProvider(page)).valueOrNull
+        : null;
+    final tajweedColors = tajweedOn
+        ? tajweedGroupColors(
+            dark: Theme.of(context).brightness == Brightness.dark,
+          )
+        : null;
     return handle.when(
       loading: () => _PagePlaceholder(palette: palette),
       error: (error, stack) => _PageError(page: page, error: error),
@@ -37,9 +53,13 @@ class MushafPageSlot extends ConsumerWidget {
         spec: spec,
         palette: palette,
         activeAyah: activeAyah,
+        playback: playback,
+        tajweedMarkup: tajweedMarkup,
+        tajweedColors: tajweedColors,
         showPageNumber: showPageNumber,
         onTap: onTap,
         onAyahLongPress: onAyahLongPress,
+        onAyahTap: onAyahTap,
       ),
     );
   }
@@ -51,49 +71,107 @@ class _PageBody extends StatefulWidget {
     required this.spec,
     required this.palette,
     required this.activeAyah,
+    required this.playback,
+    required this.tajweedMarkup,
+    required this.tajweedColors,
     required this.showPageNumber,
     required this.onTap,
     required this.onAyahLongPress,
+    this.onAyahTap,
   });
 
   final MushafPageHandle handle;
   final MushafViewSpec spec;
   final MushafPalette palette;
   final AyahRef? activeAyah;
+  final PlaybackPosition? playback;
+  final Map<String, String>? tajweedMarkup;
+  final Map<String, Color>? tajweedColors;
   final bool showPageNumber;
   final VoidCallback onTap;
   final ValueChanged<AyahHit> onAyahLongPress;
+  final ValueChanged<AyahHit>? onAyahTap;
 
   @override
   State<_PageBody> createState() => _PageBodyState();
 }
 
 class _PageBodyState extends State<_PageBody> {
+  Map<String, String>? _appliedMarkup;
+  Map<String, Color>? _appliedColors;
+
   @override
   void initState() {
     super.initState();
     _syncHighlight();
+    _syncTajweed();
   }
 
   @override
   void didUpdateWidget(covariant _PageBody oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.handle != widget.handle) {
+      _appliedMarkup = null;
+      _appliedColors = null;
+    }
     if (oldWidget.activeAyah != widget.activeAyah ||
+        oldWidget.playback != widget.playback ||
         oldWidget.handle != widget.handle) {
       _syncHighlight();
     }
+    if (oldWidget.tajweedMarkup != widget.tajweedMarkup ||
+        oldWidget.tajweedColors != widget.tajweedColors ||
+        oldWidget.handle != widget.handle) {
+      _syncTajweed();
+    }
+  }
+
+  void _syncTajweed() {
+    final markup = widget.tajweedMarkup;
+    final colors = widget.tajweedColors;
+    if (markup == null || colors == null) {
+      if (_appliedMarkup != null || _appliedColors != null) {
+        widget.handle.clearTajweed();
+        _appliedMarkup = null;
+        _appliedColors = null;
+      }
+      return;
+    }
+    if (identical(_appliedMarkup, markup) &&
+        _appliedColors != null &&
+        mapEquals(_appliedColors, colors)) {
+      return;
+    }
+    widget.handle.applyTajweed(markup, colors);
+    _appliedMarkup = markup;
+    _appliedColors = Map<String, Color>.of(colors);
   }
 
   void _syncHighlight() {
-    final ayah = widget.activeAyah;
-    if (ayah == null) {
+    final selected = widget.activeAyah;
+    if (selected != null) {
+      if (widget.handle.ayahsOnPage.contains(selected)) {
+        widget.handle.highlight(selected);
+      } else {
+        widget.handle.clearHighlights();
+      }
+      return;
+    }
+    final playback = widget.playback;
+    if (playback == null ||
+        !widget.handle.ayahsOnPage.contains(playback.ayah)) {
       widget.handle.clearHighlights();
       return;
     }
-    if (widget.handle.ayahsOnPage.contains(ayah)) {
-      widget.handle.highlight(ayah);
+    final word = playback.word;
+    if (word != null) {
+      if (widget.handle.containsWord(playback.ayah, word)) {
+        widget.handle.highlightWord(playback.ayah, word);
+      } else {
+        widget.handle.clearHighlights();
+      }
     } else {
-      widget.handle.clearHighlights();
+      widget.handle.highlight(playback.ayah);
     }
   }
 
@@ -120,7 +198,8 @@ class _PageBodyState extends State<_PageBody> {
         : const SizedBox.shrink();
 
     return Semantics(
-      label: 'Mushaf page ${widget.handle.pageNumber}',
+      label: AppLocalizations.of(context)
+          .mushafPageSemantics(widget.handle.pageNumber),
       child: ClipRect(
         child: Stack(
           fit: StackFit.expand,
@@ -130,6 +209,7 @@ class _PageBodyState extends State<_PageBody> {
                 spec: widget.spec,
                 onTap: widget.onTap,
                 onAyahLongPress: widget.onAyahLongPress,
+                onAyahTap: widget.onAyahTap,
               ),
             ),
             numberBadge,
@@ -181,7 +261,7 @@ class _PageError extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              'Page $page could not be loaded.',
+              AppLocalizations.of(context).pageErrorTitle(page),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium,
             ),

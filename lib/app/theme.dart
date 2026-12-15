@@ -1,6 +1,18 @@
+import 'package:flutter/cupertino.dart'
+    show
+        CupertinoPageTransitionsBuilder,
+        CupertinoTextThemeData,
+        CupertinoThemeData;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../data/settings.dart';
+import 'adaptive.dart';
+
+/// Arabic text in the app chrome (surah names, ayah sheet, search) uses Amiri.
+/// The mushaf pages keep their own QVP letter forms.
+const String kArabicFontFamily = 'Amiri';
+const String kQuranFontFamily = 'Uthmanic Hafs';
 
 @immutable
 class MushafPalette {
@@ -31,27 +43,167 @@ MushafPalette paletteFor(PaperTheme theme) {
       );
     case PaperTheme.night:
       return const MushafPalette(
-        paper: Color(0xFF10130F),
-        ink: '#E8E3D8',
-        chromeSurface: Color(0xE62A2F28),
+        paper: Color(0xFF121212),
+        ink: '#E8E6E1',
+        chromeSurface: Color(0xE62A2A2C),
       );
   }
 }
 
-const Color kWaraqSeed = Color(0xFF0B3D2E);
-const Color kWaraqGold = Color(0xFFD4A94E);
+/// The app chrome follows the selected paper: paper is warm near-white, sepia
+/// is a cream that belongs to the sepia page, night is a dark, warm-neutral.
+/// Each keeps a monochrome label so controls stay legible; colour lives on the
+/// mushaf, but the surfaces carry the paper's tint.
+const Color kAndroidAccentFallback = Color(0xFF4285F4);
 
-ThemeData buildWaraqTheme({required Brightness brightness}) {
-  final scheme = ColorScheme.fromSeed(
-    seedColor: kWaraqSeed,
-    brightness: brightness,
-  ).copyWith(secondary: kWaraqGold);
+ColorScheme _paperScheme(
+  PaperTheme? paper,
+  Brightness brightness, {
+  Color? accent,
+}) {
+  final dark = brightness == Brightness.dark;
+  late final Color surface;
+  late final Color surfaceAlt;
+  late final Color label;
+  late final Color secondary;
+  switch (paper) {
+    case PaperTheme.sepia:
+      surface = const Color(0xFFF7EFDD);
+      surfaceAlt = const Color(0xFFEADFC6);
+      label = const Color(0xFF3B2F22);
+      secondary = const Color(0xB33B2F22);
+    case PaperTheme.night:
+      surface = const Color(0xFF1C1C1E);
+      surfaceAlt = const Color(0xFF2C2C2E);
+      label = const Color(0xFFE8E6E1);
+      secondary = const Color(0xB3E8E6E1);
+    case PaperTheme.paper:
+    case null:
+      surface = dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFDF7);
+      surfaceAlt = dark ? const Color(0xFF2C2C2E) : const Color(0xFFEDEAE2);
+      label = dark ? Colors.white : const Color(0xFF231F20);
+      secondary = dark ? const Color(0xB3EBEBF5) : const Color(0xB3231F20);
+  }
+  if (accent != null) {
+    final seeded = ColorScheme.fromSeed(
+      seedColor: accent,
+      brightness: dark ? Brightness.dark : Brightness.light,
+    );
+    return seeded.copyWith(
+      surface: surface,
+      surfaceContainerLowest: surface,
+      surfaceContainerLow: surface,
+      surfaceContainer: surface,
+      surfaceContainerHigh: surfaceAlt,
+      surfaceContainerHighest: surfaceAlt,
+      onSurface: label,
+      onSurfaceVariant: secondary,
+      outline: surfaceAlt,
+      outlineVariant: surfaceAlt,
+    );
+  }
+  return ColorScheme.fromSeed(
+    seedColor: label,
+    brightness: dark ? Brightness.dark : Brightness.light,
+  ).copyWith(
+    primary: label,
+    onPrimary: dark ? Colors.black : Colors.white,
+    secondary: label,
+    onSecondary: dark ? Colors.black : Colors.white,
+    surface: surface,
+    onSurface: label,
+    surfaceContainerHighest: surfaceAlt,
+    onSurfaceVariant: secondary,
+    outline: surfaceAlt,
+  );
+}
+
+/// The canvas behind grouped lists, one step off the surface so cards separate.
+Color paperCanvas(PaperTheme? paper, Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+  switch (paper) {
+    case PaperTheme.sepia:
+      return const Color(0xFFF0E6D1);
+    case PaperTheme.night:
+      return const Color(0xFF0B0B0C);
+    case PaperTheme.paper:
+    case null:
+      return dark ? const Color(0xFF000000) : const Color(0xFFF5F2EA);
+  }
+}
+
+/// Status-bar style that stays legible over the mushaf paper, independent of the
+/// system brightness. The paper can be light while the device is in dark mode,
+/// which otherwise gives white icons on a cream page.
+SystemUiOverlayStyle mushafSystemUiStyle(MushafPalette palette) {
+  final light = palette.paper.computeLuminance() > 0.5;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: light ? Brightness.dark : Brightness.light,
+    // iOS reads the background brightness: light paper means dark glyphs.
+    statusBarBrightness: light ? Brightness.light : Brightness.dark,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness:
+        light ? Brightness.dark : Brightness.light,
+  );
+}
+
+ThemeData buildWaraqTheme({
+  required Brightness brightness,
+  PaperTheme? paper,
+  bool arabicUi = false,
+  Color? accent,
+}) {
+  final scheme = _paperScheme(paper, brightness, accent: accent);
+  final canvas = paperCanvas(paper, brightness);
+  final baseFont = arabicUi
+      ? 'Amiri'
+      : (useCupertino ? 'CupertinoSystemText' : null);
   final base = ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
     visualDensity: VisualDensity.standard,
+    scaffoldBackgroundColor: canvas,
+    // On Apple platforms the system font (SF) is addressed with these engine names;
+    // leaving Material's default would render Roboto, which reads as Android.
+    fontFamily: baseFont,
+    splashFactory: useCupertino ? NoSplash.splashFactory : null,
+    highlightColor: useCupertino ? Colors.transparent : null,
+    cupertinoOverrideTheme: useCupertino
+        ? CupertinoThemeData(
+            brightness: brightness,
+            primaryColor: scheme.primary,
+            primaryContrastingColor: scheme.onPrimary,
+            barBackgroundColor: scheme.surface,
+            scaffoldBackgroundColor: canvas,
+            textTheme: arabicUi
+                ? const CupertinoTextThemeData(
+                    textStyle: TextStyle(fontFamily: 'Amiri', fontSize: 18),
+                  )
+                : null,
+          )
+        : null,
+    // The paper scheme maps `outline` to the same tone as the switch track,
+    // which leaves the Material thumb and outline invisible when off.
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? scheme.onPrimary
+            : scheme.onSurfaceVariant,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? scheme.primary
+            : scheme.surfaceContainerHighest,
+      ),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected)
+            ? Colors.transparent
+            : scheme.onSurfaceVariant.withValues(alpha: 0.45),
+      ),
+    ),
   );
-  return base.copyWith(
+  final theme = base.copyWith(
     appBarTheme: AppBarTheme(
       backgroundColor: scheme.surface,
       surfaceTintColor: Colors.transparent,
@@ -59,5 +211,60 @@ ThemeData buildWaraqTheme({required Brightness brightness}) {
       centerTitle: false,
     ),
     listTileTheme: const ListTileThemeData(minVerticalPadding: 10),
+    // Material 3 Expressive: generous, rounded shapes and large corner radii
+    // across surfaces and controls.
+    cardTheme: CardThemeData(
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      showDragHandle: true,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(shape: const StadiumBorder()),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+      },
+    ),
+  );
+  if (!arabicUi) return theme;
+  // Amiri sets a bit smaller than SF at the same size; nudge Arabic UI up.
+  return theme.copyWith(
+    textTheme: theme.textTheme.apply(fontSizeFactor: 1.08),
   );
 }

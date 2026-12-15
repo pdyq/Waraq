@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'refs.dart';
+
 @immutable
 class SurahMeta {
   const SurahMeta(this.number, this.arabic, this.latin, this.ayahs);
@@ -147,4 +149,22 @@ List<SurahMeta> searchSurahs(String query) {
     if (s.arabic.contains(query.trim())) return true;
     return false;
   }).toList(growable: false);
+}
+
+/// The next ayah in mushaf order, or null after 114:6.
+AyahRef? nextAyahRef(AyahRef ayah) {
+  if (ayah.surah < 1 || ayah.surah > kSurahs.length) return null;
+  final meta = surahMeta(ayah.surah);
+  if (ayah.ayah < meta.ayahs) return AyahRef(ayah.surah, ayah.ayah + 1);
+  if (ayah.surah >= kSurahs.length) return null;
+  return AyahRef(ayah.surah + 1, 1);
+}
+
+/// The previous ayah in mushaf order, or null before 1:1.
+AyahRef? previousAyahRef(AyahRef ayah) {
+  if (ayah.surah < 1 || ayah.surah > kSurahs.length) return null;
+  if (ayah.ayah > 1) return AyahRef(ayah.surah, ayah.ayah - 1);
+  if (ayah.surah <= 1) return null;
+  final previous = surahMeta(ayah.surah - 1);
+  return AyahRef(ayah.surah - 1, previous.ayahs);
 }

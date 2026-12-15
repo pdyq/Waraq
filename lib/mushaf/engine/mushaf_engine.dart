@@ -61,14 +61,33 @@ abstract class MushafPageHandle {
   Widget buildView({
     required MushafViewSpec spec,
     AyahHitCallback? onAyahLongPress,
+    AyahHitCallback? onAyahTap,
     VoidCallback? onTap,
   });
 
   AyahHit? hitTest(Offset localPosition);
 
-  void highlight(AyahRef ayah, {String color = '#D4A94E', int ms = 200});
+  void highlight(AyahRef ayah, {String color = '#C9A227', int ms = 200});
+
+  void highlightWord(
+    AyahRef ayah,
+    int word, {
+    String color = '#C9A227',
+    int ms = 200,
+  });
+
+  bool containsWord(AyahRef ayah, int word);
 
   void clearHighlights();
+
+  /// Colours the page's words from QF per-word tajweed mark-up. [ruleColors]
+  /// maps [tajweedRuleGroup] names to colours for the active paper palette.
+  void applyTajweed(
+    Map<String, String> markupByWord,
+    Map<String, Color> ruleColors,
+  );
+
+  void clearTajweed();
 
   void dispose();
 }
@@ -93,6 +112,10 @@ abstract class MushafEngine {
   MushafAtlas get atlas;
 
   Future<MushafPageHandle> loadPage(int page);
+
+  /// The page that actually prints [word] of [ayah]. An ayah can run over a
+  /// page break, so this can differ from the ayah's first page.
+  Future<int> pageOfWord(AyahRef ayah, int word);
 
   Future<void> prefetch(Iterable<int> pages);
 

@@ -9,12 +9,18 @@ class WaraqSettings {
   const WaraqSettings({
     this.alwaysShowPageNumber = false,
     this.theme = PaperTheme.paper,
-    this.translationEdition = 131,
+    this.translationEdition = 20,
     this.tafsirEditionByLanguage = const {'ar': 91, 'en': 169},
-    this.wordByWordEdition = 60,
+    this.wordByWordEdition = 59,
+    this.wordsLanguage = 'en',
+    this.showTransliteration = true,
     this.reciter = 7,
     this.showGrammarPlaceholder = false,
     this.uiLanguage = 'en',
+    this.gestureHintsSeen = false,
+    this.tajweedColors = true,
+    this.tajweedMushaf = true,
+    this.tajweedAyahView = true,
   });
 
   final bool alwaysShowPageNumber;
@@ -22,9 +28,15 @@ class WaraqSettings {
   final int translationEdition;
   final Map<String, int> tafsirEditionByLanguage;
   final int wordByWordEdition;
+  final String wordsLanguage;
+  final bool showTransliteration;
   final int reciter;
   final bool showGrammarPlaceholder;
   final String uiLanguage;
+  final bool gestureHintsSeen;
+  final bool tajweedColors;
+  final bool tajweedMushaf;
+  final bool tajweedAyahView;
 
   int tafsirEditionFor(String language) {
     return tafsirEditionByLanguage[language] ??
@@ -38,9 +50,15 @@ class WaraqSettings {
     int? translationEdition,
     Map<String, int>? tafsirEditionByLanguage,
     int? wordByWordEdition,
+    String? wordsLanguage,
+    bool? showTransliteration,
     int? reciter,
     bool? showGrammarPlaceholder,
     String? uiLanguage,
+    bool? gestureHintsSeen,
+    bool? tajweedColors,
+    bool? tajweedMushaf,
+    bool? tajweedAyahView,
   }) {
     return WaraqSettings(
       alwaysShowPageNumber: alwaysShowPageNumber ?? this.alwaysShowPageNumber,
@@ -49,10 +67,43 @@ class WaraqSettings {
       tafsirEditionByLanguage:
           tafsirEditionByLanguage ?? this.tafsirEditionByLanguage,
       wordByWordEdition: wordByWordEdition ?? this.wordByWordEdition,
+      wordsLanguage: wordsLanguage ?? this.wordsLanguage,
+      showTransliteration: showTransliteration ?? this.showTransliteration,
       reciter: reciter ?? this.reciter,
       showGrammarPlaceholder:
           showGrammarPlaceholder ?? this.showGrammarPlaceholder,
       uiLanguage: uiLanguage ?? this.uiLanguage,
+      gestureHintsSeen: gestureHintsSeen ?? this.gestureHintsSeen,
+      tajweedColors: tajweedColors ?? this.tajweedColors,
+      tajweedMushaf: tajweedMushaf ?? this.tajweedMushaf,
+      tajweedAyahView: tajweedAyahView ?? this.tajweedAyahView,
+    );
+  }
+
+  /// Turning the master on when both views are off enables both, and turning
+  /// both views off turns the master off, so the master always reflects them.
+  WaraqSettings withTajweedColors(bool value) {
+    if (value && !tajweedMushaf && !tajweedAyahView) {
+      return copyWith(
+        tajweedColors: true,
+        tajweedMushaf: true,
+        tajweedAyahView: true,
+      );
+    }
+    return copyWith(tajweedColors: value);
+  }
+
+  WaraqSettings withTajweedMushaf(bool value) {
+    final next = copyWith(tajweedMushaf: value);
+    return next.copyWith(
+      tajweedColors: next.tajweedMushaf || next.tajweedAyahView,
+    );
+  }
+
+  WaraqSettings withTajweedAyahView(bool value) {
+    final next = copyWith(tajweedAyahView: value);
+    return next.copyWith(
+      tajweedColors: next.tajweedMushaf || next.tajweedAyahView,
     );
   }
 
@@ -62,9 +113,15 @@ class WaraqSettings {
         'translationEdition': translationEdition,
         'tafsirEditionByLanguage': tafsirEditionByLanguage,
         'wordByWordEdition': wordByWordEdition,
+        'wordsLanguage': wordsLanguage,
+        'showTransliteration': showTransliteration,
         'reciter': reciter,
         'showGrammarPlaceholder': showGrammarPlaceholder,
         'uiLanguage': uiLanguage,
+        'gestureHintsSeen': gestureHintsSeen,
+        'tajweedColors': tajweedColors,
+        'tajweedMushaf': tajweedMushaf,
+        'tajweedAyahView': tajweedAyahView,
       };
 
   factory WaraqSettings.fromJson(Map<String, Object?> json) {
@@ -77,8 +134,9 @@ class WaraqSettings {
         (value) => value.name == json['theme'],
         orElse: () => fallback.theme,
       ),
-      translationEdition:
-          json['translationEdition'] as int? ?? fallback.translationEdition,
+      translationEdition: _migrateTranslation(
+        json['translationEdition'] as int? ?? fallback.translationEdition,
+      ),
       tafsirEditionByLanguage: rawTafsir is Map
           ? {
               for (final entry in rawTafsir.entries)
@@ -87,10 +145,20 @@ class WaraqSettings {
           : fallback.tafsirEditionByLanguage,
       wordByWordEdition:
           json['wordByWordEdition'] as int? ?? fallback.wordByWordEdition,
+      wordsLanguage:
+          json['wordsLanguage'] as String? ?? fallback.wordsLanguage,
+      showTransliteration: json['showTransliteration'] as bool? ??
+          fallback.showTransliteration,
       reciter: json['reciter'] as int? ?? fallback.reciter,
       showGrammarPlaceholder: json['showGrammarPlaceholder'] as bool? ??
           fallback.showGrammarPlaceholder,
       uiLanguage: json['uiLanguage'] as String? ?? fallback.uiLanguage,
+      gestureHintsSeen: json['gestureHintsSeen'] as bool? ??
+          fallback.gestureHintsSeen,
+      tajweedColors: json['tajweedColors'] as bool? ?? fallback.tajweedColors,
+      tajweedMushaf: json['tajweedMushaf'] as bool? ?? fallback.tajweedMushaf,
+      tajweedAyahView: json['tajweedAyahView'] as bool? ??
+          fallback.tajweedAyahView,
     );
   }
 
@@ -105,4 +173,6 @@ class WaraqSettings {
       return const WaraqSettings();
     }
   }
+
+  static int _migrateTranslation(int edition) => edition == 131 ? 20 : edition;
 }

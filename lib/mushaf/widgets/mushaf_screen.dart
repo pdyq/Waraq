@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/adaptive.dart';
+import '../../app/app_icons.dart';
+import '../../app/labels.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
-import '../../audio/mini_player.dart';
+import '../../audio/playback_range.dart';
+import '../../audio/player_sheet.dart';
 import '../../ayah/ayah_sheet.dart';
 import '../../core/refs.dart';
 import '../../data/settings.dart';
+import '../../l10n/app_localizations.dart';
 import '../engine/mushaf_engine.dart';
 import '../spread_math.dart';
 import 'chrome_overlay.dart';
+import 'gesture_hint.dart';
 import 'mushaf_page_slot.dart';
 
 class MushafScreen extends ConsumerStatefulWidget {
@@ -22,11 +29,55 @@ class MushafScreen extends ConsumerStatefulWidget {
 class _MushafScreenState extends ConsumerState<MushafScreen> {
   PageController? _controller;
   bool? _spreadMode;
+  ChromeBarExtents? _barExtents;
+  int _followSeq = 0;
+  bool _guideStarted = false;
+  bool _scrubberOpen = false;
+  bool _prefetchedInitial = false;
+
+  /// Breathing room between the text block and the chrome bars.
+  static const double _chromeClearance = 8;
 
   @override
   void dispose() {
+    _followSeq++;
     _controller?.dispose();
     super.dispose();
+  }
+
+  void _disengageFollow() {
+    if (ref.read(playbackPositionProvider).valueOrNull == null) return;
+    _followSeq++;
+    if (ref.read(followPlaybackProvider)) {
+      ref.read(followPlaybackProvider.notifier).state = false;
+    }
+  }
+
+  Future<void> _followPlayback(PlaybackPosition position) async {
+    final seq = ++_followSeq;
+    final engine = ref.read(mushafEngineProvider);
+    final int page;
+    try {
+      final word = position.word;
+      page = word == null
+          ? engine.atlas.pageOfAyah(position.ayah)
+          : await engine.pageOfWord(position.ayah, word);
+    } on StateError {
+      return;
+    }
+    if (!mounted || seq != _followSeq) return;
+    if (!ref.read(followPlaybackProvider)) return;
+    final reader = ref.read(readerProvider);
+    final spread = _spreadMode == true;
+    final currentIndex =
+        spread ? spreadIndexForPage(reader.page) : reader.page - 1;
+    final targetIndex = spread ? spreadIndexForPage(page) : page - 1;
+    if (targetIndex == currentIndex) return;
+    ref.read(readerProvider.notifier).setPage(page);
+    final controller = _controller;
+    if (controller != null && controller.hasClients) {
+      controller.jumpToPage(targetIndex);
+    }
   }
 
   PageController _controllerFor(bool spreadMode, int page) {
@@ -49,6 +100,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   void _animateToPage(int page) {
     final controller = _controller;
     if (controller == null || !controller.hasClients) return;
+    if (reduceMotionOf(context)) {
+      controller.jumpToPage(_indexOf(page));
+      return;
+    }
     controller.animateToPage(
       _indexOf(page),
       duration: const Duration(milliseconds: 280),
@@ -56,151 +111,474 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     );
   }
 
+  /// Jumps without the turn animation: used by the chrome so the glass overlay
+  /// is not repainting over a sliding page.
+  void _jumpToPageInstant(int page) {
+    final controller = _controller;
+    if (controller == null || !controller.hasClients) return;
+    controller.jumpToPage(_indexOf(page));
+  }
+
   @override
   Widget build(BuildContext context) {
     final ready = ref.watch(mushafReadyProvider);
     final reader = ref.watch(readerProvider);
     final settings = ref.watch(settingsProvider);
+    final rangePick = ref.watch(rangePickProvider);
+    final guide = ref.watch(gestureGuideProvider);
+    final l10n = AppLocalizations.of(context);
     final palette = paletteFor(settings.theme);
+    final topInset = MediaQuery.paddingOf(context).top;
 
-    ref.listen<int?>(jumpRequestProvider, (previous, next) {
+    ref.listen<JumpRequest?>(jumpRequestProvider, (previous, next) {
       if (next == null) return;
-      _animateToPage(next);
+      _disengageFollow();
+      if (next.animate) {
+        _animateToPage(next.page);
+      } else {
+        _jumpToPageInstant(next.page);
+      }
       ref.read(jumpRequestProvider.notifier).state = null;
     });
 
-    return Scaffold(
-      backgroundColor: palette.paper,
-      body: ready.when(
-        loading: () => const _BootScreen(),
-        error: (error, stack) => _BootError(error: error),
-        data: (_) => SafeArea(
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final spreadMode = useSpreadFor(
-                constraints.maxWidth,
-                constraints.maxHeight,
-              );
-              final controller = _controllerFor(spreadMode, reader.page);
-              final displayPages =
-                  spreadMode ? pagesForSpreadIndex(reader.spreadIndex) : [reader.page];
-              return Stack(
-                children: [
-                  Positioned.fill(
-                    child: PageView.builder(
-                      controller: controller,
-                      reverse: true,
-                      itemCount:
-                          spreadMode ? spreadCount() : kMadaniPageCount,
-                      onPageChanged: (index) => ref
-                          .read(readerProvider.notifier)
-                          .setPage(
-                            spreadMode
-                                ? firstPageOfSpreadIndex(index)
-                                : index + 1,
-                          ),
-                      itemBuilder: (context, index) {
-                        final pages = spreadMode
-                            ? pagesForSpreadIndex(index)
-                            : [index + 1];
-                        return _SpreadView(
-                          pages: pages,
-                          palette: palette,
-                          settings: settings,
-                          activeAyah: reader.activeAyah,
-                          onToggleChrome: () =>
-                              ref.read(readerProvider.notifier).toggleChrome(),
-                          onAyahLongPress: (hit) => _openAyah(hit),
-                        );
-                      },
+    ref.listen<AsyncValue<PlaybackPosition?>>(
+      playbackPositionProvider,
+      (previous, next) {
+        final position = next.valueOrNull;
+        if (position == null) {
+          _followSeq++;
+          if (!ref.read(followPlaybackProvider)) {
+            ref.read(followPlaybackProvider.notifier).state = true;
+          }
+          return;
+        }
+        if (ref.read(followPlaybackProvider)) {
+          _followPlayback(position);
+        }
+      },
+    );
+
+    ref.listen<bool>(
+      readerProvider.select((state) => state.chromeVisible),
+      (previous, next) {
+        if (next) {
+          ref.read(gestureGuideProvider.notifier).reportControlsShown();
+        }
+      },
+    );
+
+    ref.listen<bool>(followPlaybackProvider, (previous, next) {
+      if (!next) {
+        _followSeq++;
+        return;
+      }
+      final position = ref.read(playbackPositionProvider).valueOrNull;
+      if (position != null) _followPlayback(position);
+    });
+
+    ref.listen<int>(readerProvider.select((state) => state.page), (
+      previous,
+      next,
+    ) {
+      final nearby = {next - 2, next - 1, next + 1, next + 2}
+          .where((page) => page >= 1 && page <= kMadaniPageCount);
+      ref.read(mushafEngineProvider).prefetch(nearby);
+      _warmTajweed(nearby);
+    });
+
+    if (ready.hasValue) {
+      _scheduleFirstRunPolish(reader.page);
+    }
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: mushafSystemUiStyle(palette),
+      child: Scaffold(
+        backgroundColor: palette.paper,
+        body: ready.when(
+          loading: () => const _BootScreen(),
+          error: (error, stack) => _BootError(error: error),
+          data: (_) => SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final spreadMode = useSpreadFor(
+                  constraints.maxWidth,
+                  constraints.maxHeight,
+                );
+                final controller = _controllerFor(spreadMode, reader.page);
+                final displayPages = spreadMode
+                    ? pagesForSpreadIndex(reader.spreadIndex)
+                    : [reader.page];
+                final bars = _barExtents ?? estimateChromeBarExtents(context);
+                final padTop = bars.top + _chromeClearance;
+                final padBottom = bars.bottom + _chromeClearance;
+                return Stack(
+                  fit: StackFit.expand,
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: NotificationListener<ScrollStartNotification>(
+                        onNotification: (notification) {
+                          if (notification.dragDetails != null) {
+                            _disengageFollow();
+                          }
+                          return false;
+                        },
+                        child: PageView.builder(
+                        controller: controller,
+                        reverse: true,
+                        itemCount:
+                            spreadMode ? spreadCount() : kMadaniPageCount,
+                        onPageChanged: (index) {
+                          final page = spreadMode
+                              ? firstPageOfSpreadIndex(index)
+                              : index + 1;
+                          if (ref.read(readerProvider).page != page) {
+                            _disengageFollow();
+                          }
+                          ref.read(readerProvider.notifier).setPage(page);
+                        },
+                        itemBuilder: (context, index) {
+                          final pages = spreadMode
+                              ? pagesForSpreadIndex(index)
+                              : [index + 1];
+                          return _SpreadView(
+                            pages: pages,
+                            padTop: padTop,
+                            padBottom: padBottom,
+                            palette: palette,
+                            settings: settings,
+                            chromeVisible: reader.chromeVisible,
+                            activeAyah: reader.activeAyah,
+                            onToggleChrome: () =>
+                                ref.read(readerProvider.notifier).toggleChrome(),
+                            onAyahLongPress: (hit) => _openAyah(hit),
+                            onAyahTap: _onAyahTap,
+                          );
+                        },
+                        ),
+                      ),
                     ),
-                  ),
-                  ChromeOverlay(
-                    palette: palette,
-                    visible: reader.chromeVisible,
-                    pages: displayPages,
-                  ),
-                  const Align(
-                    alignment: Alignment.bottomCenter,
-                    child: MiniPlayer(),
-                  ),
-                ],
-              );
-            },
+                    Positioned.fill(
+                      child: RepaintBoundary(
+                        child: ChromeOverlay(
+                          palette: palette,
+                          visible: reader.chromeVisible,
+                          pages: displayPages,
+                          topInset: topInset,
+                          onScrubberChanged: (open) {
+                            if (_scrubberOpen != open) {
+                              setState(() => _scrubberOpen = open);
+                            }
+                          },
+                          onBarExtents: (extents) {
+                            final current = _barExtents;
+                            if (current != null &&
+                                (current.top - extents.top).abs() < 1.5 &&
+                                (current.bottom - extents.bottom).abs() < 1.5) {
+                              return;
+                            }
+                            setState(() => _barExtents = extents);
+                          },
+                        ),
+                      ),
+                    ),
+                    if (rangePick != null)
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        top: 8,
+                        child: _RangePickBanner(
+                          pick: rangePick,
+                          onCancel: _cancelRangePick,
+                        ),
+                      ),
+                    if (guide.visible && guide.step != GuideStep.words)
+                      Positioned(
+                        left: 16,
+                        right: 16,
+                        bottom: (reader.chromeVisible ? bars.bottom : 0) +
+                            (_scrubberOpen ? 112 : 16),
+                        child: Center(
+                          child: _guideBubble(
+                            context,
+                            l10n,
+                            guide.step!,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
     );
   }
 
-  void _openAyah(AyahHit hit) {
-    ref.read(readerProvider.notifier).selectAyah(hit.ayah);
-    showAyahSheet(context, ref, hit.ayah);
+  /// Shows the one-time gesture guide and warms the pages next to the reader,
+  /// so the first page turn does not wait for the engine.
+  void _scheduleFirstRunPolish(int page) {
+    if (!_prefetchedInitial) {
+      _prefetchedInitial = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final nearby = {page - 2, page - 1, page + 1, page + 2}
+            .where((candidate) =>
+                candidate >= 1 && candidate <= kMadaniPageCount);
+        ref.read(mushafEngineProvider).prefetch(nearby);
+        _warmTajweed(nearby);
+      });
+    }
+    if (!_guideStarted && !ref.read(settingsProvider).gestureHintsSeen) {
+      _guideStarted = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (ref.read(settingsProvider).gestureHintsSeen) return;
+        ref.read(gestureGuideProvider.notifier).start();
+      });
+    }
+  }
+
+  void _warmTajweed(Iterable<int> pages) {
+    final settings = ref.read(settingsProvider);
+    if (!(settings.tajweedColors && settings.tajweedMushaf)) return;
+    for (final page in pages) {
+      ref.read(tajweedPageProvider(page));
+    }
+  }
+
+  Widget _guideBubble(
+    BuildContext context,
+    AppLocalizations l10n,
+    GuideStep step,
+  ) {
+    final controller = ref.read(gestureGuideProvider.notifier);
+    final (icon, title, detail, index) = switch (step) {
+      GuideStep.controls => (
+          AppIcons.tap,
+          l10n.guideControls,
+          l10n.guideControlsDetail,
+          1,
+        ),
+      GuideStep.jump => (
+          AppIcons.search,
+          l10n.guideJump,
+          l10n.guideJumpDetail,
+          2,
+        ),
+      GuideStep.player => (
+          AppIcons.playCircle,
+          l10n.guidePlayer,
+          l10n.guidePlayerDetail,
+          3,
+        ),
+      GuideStep.ayah => (
+          AppIcons.hold,
+          l10n.guideAyah,
+          l10n.guideAyahDetail,
+          4,
+        ),
+      GuideStep.words => (
+          AppIcons.words,
+          l10n.guideWords,
+          l10n.guideWordsDetail,
+          5,
+        ),
+    };
+    return GestureGuideBubble(
+      icon: icon,
+      title: title,
+      detail: detail,
+      step: index,
+      total: 5,
+      onNext: controller.next,
+      onSkip: controller.skip,
+      onTap: step == GuideStep.controls
+          ? () => ref.read(readerProvider.notifier).toggleChrome()
+          : null,
+    );
+  }
+
+  Future<void> _openAyah(AyahHit hit) async {
+    final guide = ref.read(gestureGuideProvider.notifier);
+    guide.reportAyahOpened();
+    final notifier = ref.read(readerProvider.notifier);
+    notifier.hideChrome();
+    notifier.selectAyah(hit.ayah);
+    await showAyahSheet(context, ref, hit.ayah);
+    if (!mounted) return;
+    guide.reportAyahClosed();
+    notifier.clearAyah();
+  }
+
+  Future<void> _onAyahTap(AyahHit hit) async {
+    final pick = ref.read(rangePickProvider);
+    if (pick != null) {
+      await _confirmRangePick(hit, pick);
+      return;
+    }
+    final notifier = ref.read(readerProvider.notifier);
+    final chromeVisible = ref.read(readerProvider).chromeVisible;
+    if (chromeVisible) {
+      notifier.hideChrome();
+    } else {
+      notifier.showChrome();
+    }
+  }
+
+  Future<void> _confirmRangePick(AyahHit hit, RangePick pick) async {
+    final l10n = AppLocalizations.of(context);
+    final ayah = hit.ayah;
+    final confirmed = await showAdaptiveConfirm(
+      context,
+      title: pick.target == RangePickTarget.start
+          ? l10n.selectStartPrompt
+          : l10n.selectEndPrompt,
+      message: surahAyahMessage(context, ayah.surah, ayah.ayah),
+      confirmLabel: l10n.confirm,
+    );
+    if (!confirmed || !mounted) return;
+    final updated = pick.target == RangePickTarget.start
+        ? pick.draft.withStart(ayah.surah, ayah.ayah)
+        : pick.draft.withEnd(ayah.surah, ayah.ayah);
+    ref.read(rangePickProvider.notifier).state = null;
+    await showPlayerSheet(
+      context,
+      chapter: updated.fromSurah,
+      startAyah: updated.fromAyah,
+      initialRangeOpen: true,
+      draft: updated,
+    );
+  }
+
+  void _cancelRangePick() {
+    final pick = ref.read(rangePickProvider);
+    if (pick == null) return;
+    ref.read(rangePickProvider.notifier).state = null;
+    showPlayerSheet(
+      context,
+      chapter: pick.chapter,
+      startAyah: pick.draft.fromAyah,
+      initialRangeOpen: true,
+      draft: pick.draft,
+    );
+  }
+}
+
+class _RangePickBanner extends StatelessWidget {
+  const _RangePickBanner({required this.pick, required this.onCancel});
+
+  final RangePick pick;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final message = pick.target == RangePickTarget.start
+        ? l10n.tapAyahForStart
+        : l10n.tapAyahForEnd;
+    return Material(
+      color: theme.colorScheme.surface,
+      elevation: 3,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+        child: Row(
+          children: [
+            Icon(
+              AppIcons.search,
+              size: 18,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: theme.textTheme.bodySmall,
+                maxLines: 2,
+              ),
+            ),
+            TextButton(
+              onPressed: onCancel,
+              child: Text(l10n.cancel),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
 class _SpreadView extends StatelessWidget {
   const _SpreadView({
     required this.pages,
+    required this.padTop,
+    required this.padBottom,
     required this.palette,
     required this.settings,
+    required this.chromeVisible,
     required this.activeAyah,
     required this.onToggleChrome,
     required this.onAyahLongPress,
+    required this.onAyahTap,
   });
 
   final List<int> pages;
+  final double padTop;
+  final double padBottom;
   final MushafPalette palette;
   final WaraqSettings settings;
+  final bool chromeVisible;
   final AyahRef? activeAyah;
   final VoidCallback onToggleChrome;
   final ValueChanged<AyahHit> onAyahLongPress;
+  final ValueChanged<AyahHit> onAyahTap;
 
   @override
   Widget build(BuildContext context) {
     final isSpread = pages.length == 2;
     final spec = MushafViewSpec(
-      padTop: isSpread ? 52 : 8,
-      padBottom: isSpread ? 60 : 8,
-      padSide: isSpread ? 6 : 8,
+      padTop: padTop,
+      padBottom: padBottom,
+      padSide: 0,
       fillHeight: false,
       paper: palette.paper,
       ink: palette.ink,
     );
 
-    Widget slot(int page) => MushafPageSlot(
-          page: page,
-          spec: spec,
-          activeAyah: activeAyah,
-          showPageNumber: settings.alwaysShowPageNumber,
-          palette: palette,
-          onTap: onToggleChrome,
-          onAyahLongPress: onAyahLongPress,
+    Widget slot(int page) => RepaintBoundary(
+          child: MushafPageSlot(
+            page: page,
+            spec: spec,
+            activeAyah: activeAyah,
+            showPageNumber:
+                settings.alwaysShowPageNumber && !chromeVisible,
+            palette: palette,
+            onTap: onToggleChrome,
+            onAyahLongPress: onAyahLongPress,
+            onAyahTap: onAyahTap,
+          ),
         );
 
     if (!isSpread) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          textDirection: TextDirection.rtl,
-          children: [
-            Expanded(child: slot(pages.first)),
-            const SizedBox.shrink(),
-          ],
-        ),
+      return Row(
+        textDirection: TextDirection.rtl,
+        children: [
+          Expanded(child: slot(pages.first)),
+          const SizedBox.shrink(),
+        ],
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        textDirection: TextDirection.rtl,
-        children: [
-          Expanded(child: slot(pages[0])),
-          const _Gutter(),
-          Expanded(child: slot(pages[1])),
-        ],
-      ),
+    return Row(
+      textDirection: TextDirection.rtl,
+      children: [
+        Expanded(child: slot(pages[0])),
+        const _Gutter(),
+        Expanded(child: slot(pages[1])),
+      ],
     );
   }
 }
@@ -210,21 +588,7 @@ class _Gutter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 14,
-      margin: const EdgeInsets.symmetric(vertical: 18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerRight,
-          end: Alignment.centerLeft,
-          colors: [
-            Colors.black.withValues(alpha: 0.07),
-            Colors.transparent,
-            Colors.black.withValues(alpha: 0.07),
-          ],
-        ),
-      ),
-    );
+    return const SizedBox(width: 2);
   }
 }
 
@@ -250,6 +614,7 @@ class _BootError extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -257,7 +622,7 @@ class _BootError extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'The mushaf could not be opened.',
+            l10n.bootErrorTitle,
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
@@ -268,7 +633,7 @@ class _BootError extends ConsumerWidget {
           const SizedBox(height: 16),
           FilledButton(
             onPressed: () => ref.invalidate(mushafReadyProvider),
-            child: const Text('Try again'),
+            child: Text(l10n.tryAgain),
           ),
         ],
       ),

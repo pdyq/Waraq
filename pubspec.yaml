@@ -12,7 +12,9 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   audio_service: ^0.18.15
+  audio_session: ^0.1.25
   collection: ^1.18.0
+  cupertino_icons: ^1.0.8
   dio: ^5.7.0
   flutter_riverpod: ^2.5.1
   go_router: ^14.2.7
@@ -22,7 +24,6 @@ dependencies:
   qvp_flutter: 0.11.0
   sqlite3: ^2.4.6
   sqlite3_flutter_libs: ^0.5.24
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -34,3 +35,17 @@ flutter:
   assets:
     - assets/qvp/
     - assets/qvp/pages/
+    - assets/qvp/letters/
+    - assets/qvp/qpc/
+    - assets/data/
+    - assets/images/
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf
+        - asset: assets/fonts/Amiri-Bold.ttf
+          weight: 700
+    - family: Uthmanic Hafs
+      fonts:
+        - asset: assets/fonts/uthmanic-hafs-v22.ttf

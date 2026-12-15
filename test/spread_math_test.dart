@@ -3,9 +3,9 @@ import 'package:waraq/mushaf/spread_math.dart';
 
 void main() {
   group('spreadCount', () {
-    test('covers 604 pages with 303 spreads', () {
+    test('covers 604 pages with 302 spreads', () {
       expect(kMadaniPageCount, 604);
-      expect(spreadCount(), 303);
+      expect(spreadCount(), 302);
     });
 
     test('every page appears exactly once', () {
@@ -22,19 +22,21 @@ void main() {
   });
 
   group('pairing', () {
-    test('page 1 is alone', () {
-      expect(pagesForSpreadIndex(0), [1]);
+    test('Fatiha shares the first spread with al-Baqarah', () {
+      expect(spreadIndexForPage(1), 0);
+      expect(spreadIndexForPage(2), 0);
+      expect(pagesForSpreadIndex(0), [1, 2]);
     });
 
-    test('page 2 and 3 form the first spread', () {
-      expect(spreadIndexForPage(2), 1);
+    test('pages 3 and 4 form the next spread', () {
       expect(spreadIndexForPage(3), 1);
-      expect(pagesForSpreadIndex(1), [2, 3]);
+      expect(spreadIndexForPage(4), 1);
+      expect(pagesForSpreadIndex(1), [3, 4]);
     });
 
-    test('even page sits on the right in the final spread', () {
-      expect(pagesForSpreadIndex(301), [602, 603]);
-      expect(pagesForSpreadIndex(302), [604]);
+    test('the odd page sits on the right in the final spread', () {
+      expect(pagesForSpreadIndex(300), [601, 602]);
+      expect(pagesForSpreadIndex(301), [603, 604]);
     });
 
     test('round trips for every page', () {

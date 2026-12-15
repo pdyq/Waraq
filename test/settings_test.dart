@@ -5,12 +5,19 @@ void main() {
   group('defaults', () {
     test('match the plan', () {
       const settings = WaraqSettings();
-      expect(settings.translationEdition, 131);
+      expect(settings.translationEdition, 20);
       expect(settings.tafsirEditionFor('ar'), 91);
       expect(settings.tafsirEditionFor('en'), 169);
       expect(settings.reciter, 7);
+      expect(settings.wordByWordEdition, 59);
+      expect(settings.wordsLanguage, 'en');
+      expect(settings.showTransliteration, isTrue);
       expect(settings.alwaysShowPageNumber, isFalse);
       expect(settings.theme, PaperTheme.paper);
+      expect(settings.gestureHintsSeen, isFalse);
+      expect(settings.tajweedColors, isTrue);
+      expect(settings.tajweedMushaf, isTrue);
+      expect(settings.tajweedAyahView, isTrue);
     });
 
     test('unknown languages fall back to the english tafsir', () {
@@ -27,25 +34,42 @@ void main() {
         translationEdition: 20,
         tafsirEditionByLanguage: {'ar': 91, 'en': 168, 'ur': 160},
         wordByWordEdition: 60,
+        showTransliteration: false,
         reciter: 5,
         showGrammarPlaceholder: true,
         uiLanguage: 'ar',
+        gestureHintsSeen: true,
+        tajweedColors: true,
+        tajweedMushaf: false,
+        tajweedAyahView: false,
       );
       final decoded = WaraqSettings.decode(original.encode());
       expect(decoded.alwaysShowPageNumber, isTrue);
       expect(decoded.theme, PaperTheme.night);
       expect(decoded.translationEdition, 20);
       expect(decoded.tafsirEditionByLanguage['ur'], 160);
+      expect(decoded.showTransliteration, isFalse);
       expect(decoded.reciter, 5);
       expect(decoded.showGrammarPlaceholder, isTrue);
       expect(decoded.uiLanguage, 'ar');
+      expect(decoded.gestureHintsSeen, isTrue);
+      expect(decoded.tajweedColors, isTrue);
+      expect(decoded.tajweedMushaf, isFalse);
+      expect(decoded.tajweedAyahView, isFalse);
     });
 
     test('bad input falls back to defaults', () {
-      expect(WaraqSettings.decode('not json').translationEdition, 131);
+      expect(WaraqSettings.decode('not json').translationEdition, 20);
       expect(
         WaraqSettings.decode('{"theme":"nonsense"}').theme,
         PaperTheme.paper,
+      );
+    });
+
+    test('retired translation 131 migrates to 20', () {
+      expect(
+        WaraqSettings.decode('{"translationEdition":131}').translationEdition,
+        20,
       );
     });
   });
@@ -57,5 +81,21 @@ void main() {
     expect(updated.uiLanguage, 'ar');
     expect(updated.translationEdition, original.translationEdition);
     expect(updated.tafsirEditionByLanguage, original.tafsirEditionByLanguage);
+  });
+
+  test('master tajweed switch follows the two view switches', () {
+    const base = WaraqSettings();
+    final mushafOff = base.withTajweedMushaf(false);
+    expect(mushafOff.tajweedColors, isTrue);
+    expect(mushafOff.tajweedAyahView, isTrue);
+    final bothOff = mushafOff.withTajweedAyahView(false);
+    expect(bothOff.tajweedColors, isFalse);
+    final backOn = bothOff.withTajweedColors(true);
+    expect(backOn.tajweedColors, isTrue);
+    expect(backOn.tajweedMushaf, isTrue);
+    expect(backOn.tajweedAyahView, isTrue);
+    final ayahOn = bothOff.withTajweedAyahView(true);
+    expect(ayahOn.tajweedColors, isTrue);
+    expect(ayahOn.tajweedMushaf, isFalse);
   });
 }

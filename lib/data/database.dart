@@ -5,7 +5,7 @@ class WaraqDb {
 
   final Database db;
 
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 5;
 
   static WaraqDb open(String path) {
     final db = sqlite3.open(path);
@@ -67,6 +67,7 @@ class WaraqDb {
           ayah_key TEXT NOT NULL,
           position INTEGER NOT NULL,
           lang TEXT NOT NULL,
+          arabic TEXT,
           translit TEXT,
           gloss TEXT,
           audio_url TEXT,
@@ -79,6 +80,7 @@ class WaraqDb {
           bytes INTEGER NOT NULL DEFAULT 0,
           state TEXT NOT NULL DEFAULT 'queued',
           progress REAL NOT NULL DEFAULT 0,
+          segments TEXT,
           PRIMARY KEY (reciter, chapter)
         );
         CREATE TABLE IF NOT EXISTS sync_state (
@@ -95,7 +97,35 @@ class WaraqDb {
           author TEXT,
           PRIMARY KEY (kind, id)
         );
+        CREATE TABLE IF NOT EXISTS bookmarks (
+          ayah_key TEXT PRIMARY KEY,
+          surah INTEGER NOT NULL,
+          ayah INTEGER NOT NULL,
+          page INTEGER NOT NULL,
+          position INTEGER NOT NULL,
+          created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS bookmarks_position ON bookmarks(position);
+        CREATE TABLE IF NOT EXISTS ayah_tajweed (
+          ayah_key TEXT PRIMARY KEY,
+          markup TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS page_tajweed (
+          page INTEGER PRIMARY KEY,
+          words TEXT NOT NULL
+        );
       ''');
+      if (current == 1) {
+        db.execute('ALTER TABLE words ADD COLUMN arabic TEXT;');
+        db.execute('DELETE FROM words;');
+      }
+      final downloadColumns = db.select('PRAGMA table_info(downloads);');
+      final hasSegments = downloadColumns.any(
+        (row) => row['name'] == 'segments',
+      );
+      if (!hasSegments) {
+        db.execute('ALTER TABLE downloads ADD COLUMN segments TEXT;');
+      }
       db.execute('''
         CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(
           norm,
