@@ -98,7 +98,8 @@ Bootstrap complete.
 
 Run on your phone:
   fvm flutter devices
-  fvm flutter run -d <device-id> --dart-define=WARAQ_API=https://<your-worker>.workers.dev
+  fvm flutter run -d <device-id>
 
-Without WARAQ_API the mushaf and search still work; translation, tafsir and audio stay offline.
+The app points at https://waraq-qf.pdyq.fyi by default. Override the content proxy
+with --dart-define=WARAQ_API=https://... if you run your own Worker.
 MSG

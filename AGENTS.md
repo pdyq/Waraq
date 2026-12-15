@@ -24,8 +24,9 @@ Finish a task only when `fvm flutter analyze` and `fvm flutter test` pass.
   Worker holds it; the app gets content through `WARAQ_API`.
 - Offline copies of QF resources come from Content Sync only (`lib/content/sync_service.dart`).
   Do not add a bulk downloader for translations or tafsir.
-- Do not ship `.qvl` letter layers, the Quranic Arabic Corpus, or any dataset without recording
-  its licence in `README.md` and the About screen.
+- Do not ship `.qvl` letter layers or any dataset without recording its licence in `README.md`
+  and the About screen. The Quranic Arabic Corpus morphology (GPL-3.0, © Kais Dukes) is bundled
+  for grammar labels; keep its attribution and the corpus.quran.com link in README and About.
 - Never commit `assets/qvp/pages/`, `atlas.qva`, `search_index.json`, or `.cache/`.
 
 ## Conventions
