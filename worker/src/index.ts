@@ -1,5 +1,6 @@
 import { isAllowed, normalisePath, upstreamPath } from "./allowlist";
-import { Env, getToken } from "./qf";
+import { PRIVACY_HTML } from "./privacy";
+import { Env, clearToken, getToken } from "./qf";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -35,6 +36,7 @@ async function proxy(request: Request, env: Env): Promise<Response> {
     });
 
     if (upstream.status === 401 && retry) {
+      await clearToken(env);
       return attempt(false);
     }
 
@@ -77,6 +79,12 @@ export default {
 
     if (request.method !== "GET") {
       return json({ error: "method_not_allowed" }, 405);
+    }
+
+    if (url.pathname === "/privacy") {
+      return new Response(PRIVACY_HTML, {
+        headers: { "Content-Type": "text/html; charset=utf-8" },
+      });
     }
 
     if (url.pathname.startsWith("/qf/")) {

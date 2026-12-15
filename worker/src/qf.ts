@@ -106,6 +106,15 @@ export async function getToken(env: Env, fetcher: typeof fetch = fetch): Promise
   }
 }
 
+export async function clearToken(env: Env): Promise<void> {
+  memo = null;
+  if (!env.QF_TOKEN_CACHE) return;
+  await Promise.all([
+    env.QF_TOKEN_CACHE.delete(cacheKey("granular")),
+    env.QF_TOKEN_CACHE.delete(cacheKey("legacy")),
+  ]);
+}
+
 export function __resetTokenMemoForTests(): void {
   memo = null;
 }

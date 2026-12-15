@@ -41,12 +41,13 @@ The mobile app must never hold these credentials; this Worker is the only place 
 ## Verify
 
 ```
-curl https://<worker>.workers.dev/health
-curl "https://<worker>.workers.dev/qf/verses/by_key/2:255?translations=131&words=true&word_fields=text_uthmani"
+curl https://waraq-qf.pdyq.fyi/health
+curl "https://waraq-qf.pdyq.fyi/qf/verses/by_key/2:255?translations=131&words=true&word_fields=text_uthmani"
 ```
 
 The second call should return JSON. A `403` or `insufficient_scope` means the credential's
-permissions are wrong or the token was minted for the wrong environment.
+permissions are wrong or the token was minted for the wrong environment. A cached token that
+expires early is cleared and retried once on a `401`.
 
 ## Endpoints the app may call
 

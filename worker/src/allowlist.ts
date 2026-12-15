@@ -8,6 +8,7 @@ const allowedPaths: RegExp[] = [
   /^\/resources\/chapter_reciters$/,
   /^\/resources\/translations$/,
   /^\/resources\/tafsirs$/,
+  /^\/resources\/word_by_word_translations$/,
   /^\/chapter_recitations\/[0-9]+\/[0-9]+$/,
   /^\/recitations\/[0-9]+\/[0-9]+$/,
 ];
