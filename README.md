@@ -34,9 +34,10 @@ Requirements: [FVM](https://fvm.app), Xcode (iOS), Android Studio with SDK 35.
 fvm flutter run -d <device-id>
 ```
 
-The app points at `https://waraq-qf.pdyq.fyi` by default. Override the content proxy with
-`--dart-define=WARAQ_API=https://...`. Full setup, architecture, data pipeline, Worker deploy
-and release steps are in [DEVELOPMENT.md](DEVELOPMENT.md).
+The app points at `https://waraq-qf.pdyq.fyi` (with a `workers.dev` fallback) by default.
+Override the content proxy with `--dart-define=WARAQ_API=https://...`. Full setup, architecture,
+data pipeline, Worker deploy, CI and release steps are in [DEVELOPMENT.md](DEVELOPMENT.md);
+UI translations are covered in [TRANSLATION.md](TRANSLATION.md).
 
 ## Privacy & license
 

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Privacy policy
+    url: https://waraq-qf.pdyq.fyi/privacy
+    about: How Waraq handles content requests and local data.
+  - name: Contributing translations
+    url: https://github.com/pdyq/Waraq/blob/main/TRANSLATION.md
+    about: Guide for adding a UI locale.

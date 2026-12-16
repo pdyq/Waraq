@@ -126,9 +126,35 @@ xcrun devicectl device process launch --device <udid> app.waraq.waraq
 Android release signing uses `android/key.properties` and `android/keystore/waraq-release.jks`
 (both gitignored — back them up; never commit them).
 
+## CI and release automation
+
+`.github/workflows/ci.yml` runs on pushes to `main` and pull requests:
+
+- **Worker tests** — `npm ci`, `npm test`, `npm run typecheck` in `worker/`.
+- **Flutter analyze + tests** — installs stable Flutter, fetches the QVP data archive, builds the
+  search/QPC indexes, then runs `flutter analyze` and `flutter test`.
+
+`.github/workflows/release.yml` is manual (`Actions → Draft release → Run workflow`, enter a tag)
+or runs on `v*` tag pushes. It prepares the data/indexes on a macOS runner, writes the Android
+signing files from repository secrets, runs `./tool/package_release.sh`, and creates a **draft**
+GitHub release with the APK, unsigned IPA and SHA-256 file attached. Review and publish the draft
+manually. Required repository secrets:
+
+| Secret | Value |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | `base64 < android/keystore/waraq-release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore `storePassword` |
+| `ANDROID_KEY_ALIAS` | `waraq` |
+| `ANDROID_KEY_PASSWORD` | keystore `keyPassword` |
+
+Translation contributions are documented in [TRANSLATION.md](TRANSLATION.md): each locale is a
+separate JSON ARB file under `lib/l10n/`, and adding `app_<code>.arb` +
+`lib/l10n/locale_names.dart` entry makes it selectable in Settings.
+
 ## Releasing
 
-1. Bump `version:` in `pubspec.yaml` (e.g. `0.1.1+3`) and update the version shown in About.
+1. Bump `version:` in `pubspec.yaml` (e.g. `0.1.1+3`) and update `kWaraqVersion` in
+   `lib/app/app_info.dart` (shown in About).
 2. Run `./tool/package_release.sh`. It runs analyze/tests, builds the signed release APK and
    an **unsigned** iOS IPA, and writes `dist/Waraq-<version>-beta.{apk,ipa,sha256}`.
 3. Create a GitHub Release, e.g. `v0.1.0-beta`, attach the APK, IPA and SHA-256 file, and note

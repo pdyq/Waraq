@@ -9,15 +9,21 @@ mkdir -p "${DIST}"
 
 echo "Packaging ${NAME}"
 
-fvm flutter analyze
-fvm flutter test
-fvm flutter build apk --release
+if command -v fvm >/dev/null 2>&1; then
+  FLUTTER=(fvm flutter)
+else
+  FLUTTER=(flutter)
+fi
+
+"${FLUTTER[@]}" analyze
+"${FLUTTER[@]}" test
+"${FLUTTER[@]}" build apk --release
 cp build/app/outputs/flutter-apk/app-release.apk "${DIST}/${NAME}.apk"
 
 # Public iOS artifact is unsigned: users sign it themselves with AltStore,
 # Sideloadly or Xcode using their own Apple ID.
 rm -rf build/ios/iphoneos/Runner.app
-fvm flutter build ios --release --no-codesign
+"${FLUTTER[@]}" build ios --release --no-codesign
 STAGE="build/ipa-stage"
 rm -rf "${STAGE}"
 mkdir -p "${STAGE}/Payload"
@@ -29,7 +35,11 @@ rm -f "${DIST}/${NAME}.ipa"
 (cd "${STAGE}" && zip -qry "../../${DIST}/${NAME}.ipa" Payload)
 rm -rf "${STAGE}"
 
-(cd "${DIST}" && shasum -a 256 "${NAME}.apk" "${NAME}.ipa" > "${NAME}.sha256")
+if command -v sha256sum >/dev/null 2>&1; then
+  (cd "${DIST}" && sha256sum "${NAME}.apk" "${NAME}.ipa" > "${NAME}.sha256")
+else
+  (cd "${DIST}" && shasum -a 256 "${NAME}.apk" "${NAME}.ipa" > "${NAME}.sha256")
+fi
 
 echo
 ls -lh "${DIST}/${NAME}".*

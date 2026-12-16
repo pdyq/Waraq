@@ -19,7 +19,12 @@ fi
 curl -fL --retry 3 -o "${CACHE}/${FILE}.sha256" "${BASE}/${FILE}.sha256"
 (
   cd "${CACHE}"
-  if ! shasum -a 256 -c "${FILE}.sha256" >/dev/null 2>&1; then
+  if command -v sha256sum >/dev/null 2>&1; then
+    check_cmd=(sha256sum -c)
+  else
+    check_cmd=(shasum -a 256 -c)
+  fi
+  if ! "${check_cmd[@]}" "${FILE}.sha256" >/dev/null 2>&1; then
     echo "checksum mismatch for ${FILE}; deleting the cached download" >&2
     rm -f "${FILE}"
     exit 1
