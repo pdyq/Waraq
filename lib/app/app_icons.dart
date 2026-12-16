@@ -59,4 +59,5 @@ abstract final class AppIcons {
   static const IconData ayahView = Icons.format_quote_rounded;
   static const IconData stretch = Icons.aspect_ratio_rounded;
   static const IconData schedule = Icons.schedule_rounded;
+  static const IconData share = Icons.share_rounded;
 }

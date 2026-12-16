@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoButton;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData, HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../app/adaptive.dart';
 import '../app/adaptive_menu.dart';
@@ -208,6 +209,7 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
       maxWidth: 460,
       maxHeightFactor: 0.85,
       builder: (context) => _CopySheet(
+        refLabel: surahAyahLabel(context, _ayah.surah, _ayah.ayah),
         ayahText: text,
         translation:
             translation == null ? null : plainText(translation.text),
@@ -1559,14 +1561,50 @@ class _OfflineState extends StatelessWidget {
 
 class _CopySheet extends StatelessWidget {
   const _CopySheet({
+    required this.refLabel,
     required this.ayahText,
     required this.translation,
     required this.tafsir,
   });
 
+  final String refLabel;
   final String ayahText;
   final String? translation;
   final String? tafsir;
+
+  Future<void> _copy(BuildContext context, String value) async {
+    final l10n = AppLocalizations.of(context);
+    await Clipboard.setData(ClipboardData(text: value));
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(l10n.copied),
+        duration: const Duration(milliseconds: 1200),
+      ),
+    );
+  }
+
+  Future<void> _share(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final parts = <String>[
+      refLabel,
+      ayahText,
+      if (translation != null) '${l10n.translation}\n$translation',
+      if (tafsir != null) '${l10n.tafsir}\n$tafsir',
+    ];
+    final box = context.findRenderObject() as RenderBox?;
+    await SharePlus.instance.share(
+      ShareParams(
+        subject: refLabel,
+        text: parts.join('\n\n'),
+        sharePositionOrigin: box == null
+            ? null
+            : box.localToGlobal(Offset.zero) & box.size,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1578,17 +1616,32 @@ class _CopySheet extends StatelessWidget {
     return ListView(
       shrinkWrap: true,
       primary: false,
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+      padding: const EdgeInsets.fromLTRB(22, 16, 12, 24),
       children: [
-        Text(
-          l10n.copy,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+        Row(
+          children: [
+            const SizedBox(width: 48),
+            Expanded(
+              child: Text(
+                l10n.copy,
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: l10n.share,
+              onPressed: () => _share(context),
+              icon: const Icon(AppIcons.share),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
-        Text(l10n.ayah, style: theme.textTheme.labelMedium),
+        const SizedBox(height: 4),
+        _CopySectionHeader(
+          label: l10n.ayah,
+          onCopy: () => _copy(context, ayahText),
+        ),
         const SizedBox(height: 6),
         SelectableText(
           ayahText,
@@ -1601,25 +1654,66 @@ class _CopySheet extends StatelessWidget {
           ),
         ),
         const _Rule(),
-        Text(l10n.translation, style: theme.textTheme.labelMedium),
+        _CopySectionHeader(
+          label: l10n.translation,
+          onCopy: translation == null
+              ? null
+              : () => _copy(context, translation!),
+        ),
         const SizedBox(height: 6),
         if (translation == null)
           Text(l10n.noContent, style: muted)
         else
-          SelectableText(
-            translation!,
-            style: const TextStyle(fontSize: 16, height: 1.55),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: SelectableText(
+              translation!,
+              style: const TextStyle(fontSize: 16, height: 1.55),
+            ),
           ),
         const _Rule(),
-        Text(l10n.tafsir, style: theme.textTheme.labelMedium),
+        _CopySectionHeader(
+          label: l10n.tafsir,
+          onCopy: tafsir == null ? null : () => _copy(context, tafsir!),
+        ),
         const SizedBox(height: 6),
         if (tafsir == null)
           Text(l10n.noContent, style: muted)
         else
-          SelectableText(
-            tafsir!,
-            style: const TextStyle(fontSize: 15.5, height: 1.65),
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: SelectableText(
+              tafsir!,
+              style: const TextStyle(fontSize: 15.5, height: 1.65),
+            ),
           ),
+      ],
+    );
+  }
+}
+
+class _CopySectionHeader extends StatelessWidget {
+  const _CopySectionHeader({required this.label, this.onCopy});
+
+  final String label;
+  final VoidCallback? onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: theme.textTheme.labelMedium)),
+        TextButton.icon(
+          onPressed: onCopy,
+          style: TextButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+          ),
+          icon: const Icon(AppIcons.copy, size: 15),
+          label: Text(l10n.copy),
+        ),
       ],
     );
   }

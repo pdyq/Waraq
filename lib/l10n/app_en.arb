@@ -165,5 +165,7 @@
   "syncEveryDay": "1 day",
   "syncEveryWeek": "1 week",
   "syncEveryMonth": "1 month",
-  "syncNever": "Never"
+  "syncNever": "Never",
+  "share": "Share",
+  "copied": "Copied"
 }

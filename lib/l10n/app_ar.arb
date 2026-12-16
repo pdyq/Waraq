@@ -151,5 +151,7 @@
   "syncEveryDay": "يوم",
   "syncEveryWeek": "أسبوع",
   "syncEveryMonth": "شهر",
-  "syncNever": "أبدًا"
+  "syncNever": "أبدًا",
+  "share": "مشاركة",
+  "copied": "تم النسخ"
 }
