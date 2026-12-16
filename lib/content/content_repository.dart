@@ -28,6 +28,8 @@ class ContentRepository {
     final complete = cached.translations
             .any((item) => item.edition == translationEdition) &&
         cached.tafsir != null &&
+        cached.tafsir!.groupFrom != null &&
+        cached.tafsir!.groupTo != null &&
         cached.words.isNotEmpty &&
         cached.tajweed != null;
     if (complete || !allowNetwork || !client.isConfigured) return cached;

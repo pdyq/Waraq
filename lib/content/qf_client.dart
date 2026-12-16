@@ -71,17 +71,24 @@ class QfClient {
       query: {
         'language': language,
         'translations': '$translationEdition',
-        'tafsirs': '$tafsirEdition',
         'fields': 'text_uthmani_tajweed',
         'words': 'true',
         'word_fields': 'text_uthmani,transliteration,translation',
       },
     );
+    Map<String, Object?>? tafsirResponse;
+    try {
+      tafsirResponse = await _get('tafsirs/$tafsirEdition/by_ayah/$key');
+    } on ContentUnavailable {
+      tafsirResponse = null;
+    } on Object {
+      tafsirResponse = null;
+    }
     final verse = _asMap(response['verse']) ?? const {};
     return AyahContent(
       key: key,
       translations: _parseTranslations(verse['translations']),
-      tafsir: _parseTafsir(verse['tafsirs'] ?? verse['tafsir']),
+      tafsir: _parseTafsirByAyah(tafsirResponse, tafsirEdition),
       words: _parseWords(verse['words']),
       tajweed: verse['text_uthmani_tajweed']?.toString(),
     );
@@ -280,19 +287,41 @@ class QfClient {
     ];
   }
 
-  VerseTafsir? _parseTafsir(Object? raw) {
-    final list = _asList(raw);
-    final map = _asMap(raw);
-    final item = map ?? (list.isEmpty ? null : _asMap(list.first));
-    if (item == null) return null;
-    final text = (item['text'] ?? '').toString();
+  VerseTafsir? _parseTafsirByAyah(
+    Map<String, Object?>? response,
+    int edition,
+  ) {
+    final tafsir = _asMap(response?['tafsir']);
+    if (tafsir == null) return null;
+    final text = (tafsir['text'] ?? '').toString();
     if (text.isEmpty) return null;
+    final verses = _asMap(tafsir['verses']);
+    String? from;
+    String? to;
+    if (verses != null && verses.isNotEmpty) {
+      final keys = verses.keys.map((key) => key.toString()).toList()
+        ..sort(_compareAyahKeys);
+      from = keys.first;
+      to = keys.last;
+    }
+    final parsed = _asInt(tafsir['resource_id']);
     return VerseTafsir(
-      edition: _asInt(item['resource_id'] ?? item['id']),
+      edition: parsed == 0 ? edition : parsed,
       text: text,
-      groupFrom: item['group_verse_key_from']?.toString(),
-      groupTo: item['group_verse_key_to']?.toString(),
+      groupFrom: from,
+      groupTo: to,
     );
+  }
+
+  int _compareAyahKeys(String a, String b) {
+    final pa = a.split(':');
+    final pb = b.split(':');
+    final sa = pa.isEmpty ? 0 : int.tryParse(pa[0]) ?? 0;
+    final sb = pb.isEmpty ? 0 : int.tryParse(pb[0]) ?? 0;
+    if (sa != sb) return sa.compareTo(sb);
+    final aa = pa.length > 1 ? int.tryParse(pa[1]) ?? 0 : 0;
+    final ab = pb.length > 1 ? int.tryParse(pb[1]) ?? 0 : 0;
+    return aa.compareTo(ab);
   }
 
   List<WordGloss> _parseWords(Object? raw) {

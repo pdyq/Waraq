@@ -171,5 +171,16 @@
   "downloadFailed": "Download failed",
   "downloading": "Downloading",
   "recentSearches": "Recent searches",
-  "clearHistory": "Clear history"
+  "clearHistory": "Clear history",
+  "viewingRange": "[Viewing {from}-{to}]",
+  "@viewingRange": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  }
 }

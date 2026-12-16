@@ -26,6 +26,7 @@ import '../data/settings.dart';
 import '../l10n/app_localizations.dart';
 import 'coloured_word.dart';
 import 'grammar_colors.dart';
+import 'tafsir_text.dart';
 import 'tajweed_colors.dart';
 import 'tajweed_text.dart';
 
@@ -204,6 +205,10 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
         ? null
         : (selected.isEmpty ? translations.first : selected.first);
     final tafsir = _content?.tafsir;
+    final l10n = AppLocalizations.of(context);
+    final tafsirRange = tafsir != null && tafsir.isGrouped
+        ? l10n.viewingRange(tafsir.groupFrom!, tafsir.groupTo!)
+        : null;
     return showAdaptivePrompt<void>(
       context,
       maxWidth: 460,
@@ -214,6 +219,7 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
         translation:
             translation == null ? null : plainText(translation.text),
         tafsir: tafsir == null ? null : plainText(tafsir.text),
+        tafsirRange: tafsirRange,
       ),
     );
   }
@@ -426,16 +432,15 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
       else ...[
         if (tafsir.isGrouped)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              '${tafsir.groupFrom} – ${tafsir.groupTo}',
-              style: Theme.of(context).textTheme.labelSmall,
+              l10n.viewingRange(tafsir.groupFrom!, tafsir.groupTo!),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
             ),
           ),
-        SelectableText(
-          plainText(tafsir.text),
-          style: const TextStyle(fontSize: 15.5, height: 1.65),
-        ),
+        TafsirText(html: tafsir.text),
       ],
     ];
   }
@@ -1565,12 +1570,14 @@ class _CopySheet extends StatelessWidget {
     required this.ayahText,
     required this.translation,
     required this.tafsir,
+    this.tafsirRange,
   });
 
   final String refLabel;
   final String ayahText;
   final String? translation;
   final String? tafsir;
+  final String? tafsirRange;
 
   Future<void> _copy(BuildContext context, String value) async {
     final l10n = AppLocalizations.of(context);
@@ -1679,7 +1686,12 @@ class _CopySheet extends StatelessWidget {
         const SizedBox(height: 6),
         if (tafsir == null)
           Text(l10n.noContent, style: muted)
-        else
+        else ...[
+          if (tafsirRange != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(tafsirRange!, style: muted),
+            ),
           Padding(
             padding: const EdgeInsets.only(right: 10),
             child: SelectableText(
@@ -1687,6 +1699,7 @@ class _CopySheet extends StatelessWidget {
               style: const TextStyle(fontSize: 15.5, height: 1.65),
             ),
           ),
+        ],
       ],
     );
   }

@@ -23,12 +23,14 @@ describe("isAllowed", () => {
     expect(isAllowed("/qf/chapter_recitations/7/1")).toBe(true);
     expect(isAllowed("/qf/chapters")).toBe(true);
     expect(isAllowed("/qf/chapters/2")).toBe(true);
+    expect(isAllowed("/qf/tafsirs/169/by_ayah/2:285")).toBe(true);
   });
 
   it("rejects anything outside the allowlist", () => {
     expect(isAllowed("/qf/resources/articles/1")).toBe(false);
     expect(isAllowed("/qf/posts")).toBe(false);
     expect(isAllowed("/qf/verses/by_key/not-a-key")).toBe(false);
+    expect(isAllowed("/qf/tafsirs/169/by_ayah/2:285/extra")).toBe(false);
     expect(isAllowed("/qf/resources/snapshots/translations/abc")).toBe(false);
     expect(isAllowed("/qf/../oauth2/token")).toBe(false);
     expect(isAllowed("/qf/")).toBe(false);

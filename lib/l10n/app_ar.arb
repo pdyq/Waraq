@@ -157,5 +157,6 @@
   "downloadFailed": "فشل التنزيل",
   "downloading": "جارٍ التنزيل",
   "recentSearches": "عمليات البحث الأخيرة",
-  "clearHistory": "مسح السجل"
+  "clearHistory": "مسح السجل",
+  "viewingRange": "[عرض {from}-{to}]"
 }
