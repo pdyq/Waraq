@@ -254,7 +254,7 @@ class _QvpPageHandle implements MushafPageHandle {
       final renderedWidth = ink.words.width * view.scale;
       final targetWidth = viewport.width * 0.95;
       if (renderedWidth > 0) {
-        stretchX = (targetWidth / renderedWidth).clamp(1.0, 2.0);
+        stretchX = (targetWidth / renderedWidth).clamp(1.0, 1.3);
       }
     }
     if ((_stretchX.value - stretchX).abs() > 0.001) {

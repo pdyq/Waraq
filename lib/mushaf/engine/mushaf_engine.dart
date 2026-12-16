@@ -19,8 +19,8 @@ class MushafViewSpec {
   final double padSide;
   final bool fillHeight;
 
-  /// When true, a height-limited page is stretched horizontally to fill 95%
-  /// of its slot (used for the landscape spread).
+  /// When true, a height-limited page is stretched horizontally toward 95%
+  /// of its slot, capped at 1.3x (used for the landscape spread).
   final bool stretchWidth;
   final Color paper;
   final String ink;
