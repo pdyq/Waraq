@@ -1,18 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../app/adaptive.dart';
+import '../app/app_icons.dart';
+import '../app/app_info.dart';
 import '../app/providers.dart';
 import '../l10n/app_localizations.dart';
 
 class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
+  Future<void> _open(BuildContext context, String url) async {
+    try {
+      final ok = await launchUrl(
+        Uri.parse(url),
+        mode: LaunchMode.externalApplication,
+      );
+      if (ok || !context.mounted) return;
+    } on Object {
+      if (!context.mounted) return;
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(AppLocalizations.of(context).noContent)),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final client = ref.watch(qfClientProvider);
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
 
     return AdaptiveScaffold(
       title: l10n.about,
@@ -22,46 +42,52 @@ class AboutScreen extends ConsumerWidget {
           Text('Waraq', style: theme.textTheme.headlineSmall),
           const SizedBox(height: 4),
           Text(
-            'Mushaf-first Quran reader · Version 0.1.1 beta',
+            l10n.aboutTagline(kWaraqVersion),
             style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed: () => _open(context, kWaraqIssuesUrl),
+                icon: const Icon(AppIcons.feedback, size: 18),
+                label: Text(l10n.sendFeedback),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _open(context, kWaraqRepoUrl),
+                icon: const Icon(AppIcons.link, size: 17),
+                label: Text(l10n.aboutSource),
+              ),
+            ],
           ),
           const SizedBox(height: 24),
-          Text('Built in the open', style: theme.textTheme.titleMedium),
+          Text(l10n.aboutOpenTitle, style: theme.textTheme.titleMedium),
           const SizedBox(height: 6),
-          Text(
-            'Waraq is completely vibe-coded: every screen, engine adapter and test '
-            'in this app was written by an AI agent from the maintainer\'s prompts.',
-            style: theme.textTheme.bodySmall,
-          ),
+          Text(l10n.aboutOpenBody, style: theme.textTheme.bodySmall),
           const SizedBox(height: 4),
           SelectableText(
-            'https://github.com/pdyq/Waraq',
+            kWaraqRepoUrl,
             style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.primary),
-          ),
-          const SizedBox(height: 4),
-          SelectableText(
-            'Report an issue: https://github.com/pdyq/Waraq/issues',
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.primary),
+                ?.copyWith(color: scheme.primary),
           ),
           const SizedBox(height: 10),
           SelectableText(
-            'Waraq is free software, licensed under the GNU General Public '
-            'License v3.0.',
+            l10n.aboutGpl,
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 4),
           SelectableText(
-            'https://www.gnu.org/licenses/gpl-3.0.html',
+            kWaraqLicenseUrl,
             style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.primary),
+                ?.copyWith(color: scheme.primary),
           ),
           const SizedBox(height: 4),
           SelectableText(
-            'https://waraq-qf.pdyq.fyi/privacy',
+            kWaraqPrivacyUrl,
             style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.primary),
+                ?.copyWith(color: scheme.primary),
           ),
           const SizedBox(height: 24),
           Text(l10n.sources, style: theme.textTheme.titleMedium),
@@ -73,49 +99,47 @@ class AboutScreen extends ConsumerWidget {
           const SizedBox(height: 4),
           SelectableText(
             'https://quran.foundation/',
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary),
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: scheme.primary),
           ),
           const SizedBox(height: 16),
           SelectableText(l10n.engineCredit, style: theme.textTheme.bodyMedium),
           const SizedBox(height: 4),
           SelectableText(
             'https://quran.ws/',
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary),
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: scheme.primary),
           ),
           const SizedBox(height: 8),
           SelectableText(
-            'Letter division by DigitalKhatt medinamushafanalyzer (commit 056191f), '
-            'MIT licence. Copyright (c) 2023-2026 Digitalkhatt.',
+            l10n.aboutDigitalKhatt,
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 4),
           SelectableText(
             'https://github.com/DigitalKhatt/medinamushafanalyzer',
             style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.primary),
+                ?.copyWith(color: scheme.primary),
           ),
           const SizedBox(height: 8),
           SelectableText(l10n.fontCredit, style: theme.textTheme.bodySmall),
           const SizedBox(height: 8),
           SelectableText(
-            'Grammar data: Quranic Arabic Corpus, morphology v0.4 '
-            '(GPL-3.0, © 2011 Kais Dukes), reformatted and extended with a '
-            'per-letter root/affix pattern and segment list (modified 2026-12-15). '
-            'Underlying text: Tanzil Quran Text, Uthmani 1.0.2 (CC BY-ND 3.0).',
+            l10n.aboutGrammar,
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 4),
           SelectableText(
             'http://corpus.quran.com',
             style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.primary),
+                ?.copyWith(color: scheme.primary),
           ),
           const SizedBox(height: 20),
           _CreditsBlock(
             title: l10n.translation,
-            lines: const [
+            lines: [
               'Saheeh International (English)',
-              'The Quran Foundation edition catalogue provides names and authors for every translation.',
+              l10n.aboutFoundationCatalogue,
             ],
           ),
           _CreditsBlock(
@@ -138,26 +162,22 @@ class AboutScreen extends ConsumerWidget {
             ],
           ),
           _CreditsBlock(
-            title: 'Mushaf',
-            lines: const [
-              'King Fahd Glorious Quran Printing Complex, Madani mushaf, Hafs, 1441 AH.',
-              'Rendered as vectors by Quran Engine (quran.ws); pages are used under CC BY 4.0 with the in-app attribution waiver.',
+            title: l10n.mushafTitle,
+            lines: [
+              l10n.aboutMushafLine1,
+              l10n.aboutMushafLine2,
             ],
           ),
           const SizedBox(height: 16),
           Text(
-            'Quran Foundation content is displayed unaltered, with each edition credited above. '
-            'Offline copies are maintained through the Content Sync API and refreshed at least weekly.',
+            l10n.aboutQfNote,
             style: theme.textTheme.bodySmall,
           ),
           if (!client.isConfigured) ...[
             const SizedBox(height: 16),
             Text(
-              'This build has no content service configured, so translation, tafsir and audio '
-              'are limited to whatever is already cached.',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
-              ),
+              l10n.aboutNoService,
+              style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
             ),
           ],
         ],

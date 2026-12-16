@@ -197,5 +197,30 @@
       }
     }
   },
-  "stop": "Stop"
+  "stop": "Stop",
+  "aboutTagline": "Mushaf-first Quran reader · Version {version} beta",
+  "aboutOpenTitle": "Built in the open",
+  "aboutOpenBody": "Waraq is completely vibe-coded: every screen, engine adapter and test in this app was written by an AI agent from the maintainer's prompts.",
+  "sendFeedback": "Send feedback",
+  "reportIssue": "Report an issue",
+  "aboutGpl": "Waraq is free software, licensed under the GNU General Public License v3.0.",
+  "aboutDigitalKhatt": "Letter division by DigitalKhatt medinamushafanalyzer (commit 056191f), MIT license. Copyright (c) 2023-2026 Digitalkhatt.",
+  "aboutGrammar": "Grammar data: Quranic Arabic Corpus, morphology v0.4 (GPL-3.0, © 2011 Kais Dukes), reformatted and extended with a per-letter root/affix pattern and segment list (modified 2026-12-15). Underlying text: Tanzil Quran Text, Uthmani 1.0.2 (CC BY-ND 3.0).",
+  "aboutFoundationCatalogue": "The Quran Foundation edition catalogue provides names and authors for every translation.",
+  "aboutMushafLine1": "King Fahd Glorious Quran Printing Complex, Madani mushaf, Hafs, 1441 AH.",
+  "aboutMushafLine2": "Rendered as vectors by Quran Engine (quran.ws); pages are used under CC BY 4.0 with the in-app attribution waiver.",
+  "aboutQfNote": "Quran Foundation content is displayed unaltered, with each edition credited above. Offline copies are maintained through the Content Sync API and refreshed on your chosen automatic sync schedule.",
+  "aboutNoService": "This build has no content service configured, so translation, tafsir and audio are limited to whatever is already cached.",
+  "mushafTitle": "Mushaf",
+  "publisherLabel": "King Fahd Glorious Quran Printing Complex",
+  "aboutLicense": "License",
+  "aboutPrivacy": "Privacy policy",
+  "aboutSource": "Source code",
+  "@aboutTagline": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  }
 }

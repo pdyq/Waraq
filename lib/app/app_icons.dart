@@ -62,4 +62,6 @@ abstract final class AppIcons {
   static const IconData share = Icons.share_rounded;
   static const IconData history = Icons.history_rounded;
   static const IconData notes = Icons.sticky_note_2_outlined;
+  static const IconData feedback = Icons.feedback_outlined;
+  static const IconData link = Icons.open_in_new_rounded;
 }

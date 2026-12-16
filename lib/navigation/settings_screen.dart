@@ -21,6 +21,7 @@ import '../content/models.dart';
 import '../content/sync_service.dart';
 import '../data/settings.dart';
 import '../l10n/app_localizations.dart';
+import '../l10n/locale_names.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -602,12 +603,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         onChanged: (language) => ref
             .read(settingsProvider.notifier)
             .update((s) => s.copyWith(uiLanguage: language)),
-        children: const {
-          'en': Text('English'),
-          'ar': Text(
-            'العربية',
-            style: TextStyle(fontFamily: kArabicFontFamily, fontSize: 17),
-          ),
+        children: {
+          for (final locale in AppLocalizations.supportedLocales)
+            locale.languageCode: Text(
+              kLocaleNativeNames[locale.languageCode] ??
+                  locale.languageCode.toUpperCase(),
+              style: TextStyle(
+                fontFamily: locale.languageCode == 'ar'
+                    ? kArabicFontFamily
+                    : null,
+                fontSize: 17,
+              ),
+            ),
         },
       ),
     );
