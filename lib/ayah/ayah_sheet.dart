@@ -249,7 +249,7 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
     if (_loading) {
       content = _LoadingState(label: l10n.loadingAyah);
     } else if (_error != null && _content == null) {
-      content = _OfflineState(onRetry: _load);
+      content = _OfflineState(text: text, onRetry: _load);
     } else {
       content = KeyedSubtree(
         key: ValueKey('ayah-${_ayah.key}'),
@@ -321,6 +321,7 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
   }
 
   void _toggleWords() {
+    if (_content == null) return;
     ref.read(gestureGuideProvider.notifier).reportWordsToggled();
     setState(() => _words = !_words);
   }
@@ -1497,8 +1498,9 @@ class _LoadingState extends StatelessWidget {
 }
 
 class _OfflineState extends StatelessWidget {
-  const _OfflineState({required this.onRetry});
+  const _OfflineState({required this.text, required this.onRetry});
 
+  final String text;
   final VoidCallback onRetry;
 
   @override
@@ -1506,38 +1508,51 @@ class _OfflineState extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(28, 24, 28, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(AppIcons.cloudOff, size: 34, color: scheme.onSurfaceVariant),
-            const SizedBox(height: 14),
-            Text(
-              l10n.offlineAyahTitle,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      children: [
+        if (text.isNotEmpty) ...[
+          Text(
+            text,
+            textDirection: TextDirection.rtl,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: kQuranFontFamily,
+              fontSize: 26,
+              height: 1.7,
+              color: scheme.onSurface,
             ),
-            const SizedBox(height: 6),
-            Text(
-              l10n.offlineAyahBody,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                height: 1.45,
-              ),
-            ),
-            const SizedBox(height: 18),
-            FilledButton(
-              onPressed: onRetry,
-              child: Text(l10n.retry),
-            ),
-          ],
+          ),
+          const SizedBox(height: 20),
+          Divider(color: scheme.outlineVariant.withValues(alpha: 0.4)),
+          const SizedBox(height: 14),
+        ],
+        Icon(AppIcons.cloudOff, size: 30, color: scheme.onSurfaceVariant),
+        const SizedBox(height: 10),
+        Text(
+          l10n.offlineAyahTitle,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ),
-      ),
+        const SizedBox(height: 6),
+        Text(
+          l10n.offlineAyahBody,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+            height: 1.45,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: FilledButton(
+            onPressed: onRetry,
+            child: Text(l10n.retry),
+          ),
+        ),
+      ],
     );
   }
 }

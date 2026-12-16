@@ -104,7 +104,7 @@
   "nextAyah": "Next ayah",
   "loadingAyah": "Loading translation and tafsir…",
   "offlineAyahTitle": "Not available offline yet",
-  "offlineAyahBody": "Translation, tafsir and word-by-word need an internet connection the first time you open an ayah. The mushaf, search and grammar work offline.",
+  "offlineAyahBody": "Translation, tafsir and word-by-word for this ayah aren't saved on this device yet. Open it once while online, or use Content Sync in Settings, to read it offline. The mushaf, search and grammar work offline.",
   "showingSavedContent": "Showing saved content.",
   "offlineSettings": "You are offline. The mushaf, search and grammar work offline; content and audio need a connection.",
   "contentNeedsConnection": "Needs an internet connection",
