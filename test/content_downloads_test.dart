@@ -10,34 +10,22 @@ void main() {
       db: db,
       client: QfClient(baseUrl: ''),
     );
-    db.db.execute(
-      'INSERT INTO translations(ayah_key, edition, lang, text, foot_notes) '
-      'VALUES (?, ?, ?, ?, ?)',
-      ['1:1', 20, 'en', 'In the name of Allah', '[]'],
-    );
-    db.db.execute(
-      'INSERT INTO translations(ayah_key, edition, lang, text, foot_notes) '
-      'VALUES (?, ?, ?, ?, ?)',
-      ['1:2', 20, 'en', 'All praise is for Allah', '[]'],
-    );
-    db.db.execute(
-      'INSERT INTO tafsirs(ayah_key, edition, text, group_from, group_to) '
-      'VALUES (?, ?, ?, ?, ?)',
-      ['1:1', 169, 'Tafsir one', '1:1', '1:1'],
-    );
-    db.db.execute(
-      'INSERT INTO tafsirs(ayah_key, edition, text, group_from, group_to) '
-      'VALUES (?, ?, ?, ?, ?)',
-      ['1:2', 169, 'Tafsir two', '1:2', '1:2'],
-    );
-    db.db.execute(
-      'INSERT INTO tafsirs(ayah_key, edition, text, group_from, group_to) '
-      'VALUES (?, ?, ?, ?, ?)',
-      ['1:3', 169, 'Tafsir three', '1:3', '1:3'],
-    );
-
-    expect(repository.translationCountsBySurah(20), {1: 2});
-    expect(repository.tafsirCountsBySurah(169), {1: 3});
+    for (var ayah = 1; ayah <= 7; ayah++) {
+      if (ayah <= 6) {
+        db.db.execute(
+          'INSERT INTO translations(ayah_key, edition, lang, text, foot_notes) '
+          'VALUES (?, ?, ?, ?, ?)',
+          ['1:$ayah', 20, 'en', 'Translation $ayah', '[]'],
+        );
+      }
+      db.db.execute(
+        'INSERT INTO tafsirs(ayah_key, edition, text, group_from, group_to) '
+        'VALUES (?, ?, ?, ?, ?)',
+        ['1:$ayah', 169, 'Tafsir $ayah', '1:$ayah', '1:$ayah'],
+      );
+    }
+    expect(repository.translationCountsBySurah(20), {1: 6});
+    expect(repository.tafsirCountsBySurah(169), {1: 7});
     expect(
       repository.surahDownloaded(1, translationEdition: 20, tafsirEdition: 169),
       isFalse,
@@ -45,7 +33,7 @@ void main() {
     db.db.execute(
       'INSERT INTO translations(ayah_key, edition, lang, text, foot_notes) '
       'VALUES (?, ?, ?, ?, ?)',
-      ['1:3', 20, 'en', 'The Most Gracious', '[]'],
+      ['1:7', 20, 'en', 'Translation 7', '[]'],
     );
     expect(
       repository.surahDownloaded(1, translationEdition: 20, tafsirEdition: 169),
