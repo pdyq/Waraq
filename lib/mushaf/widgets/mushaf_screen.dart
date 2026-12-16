@@ -220,6 +220,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                         onNotification: (notification) {
                           if (notification.dragDetails != null) {
                             _disengageFollow();
+                            ref.read(readerProvider.notifier).clearAyah();
                           }
                           return false;
                         },
@@ -232,9 +233,12 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                           final page = spreadMode
                               ? firstPageOfSpreadIndex(index)
                               : index + 1;
-                          if (ref.read(readerProvider).page != page) {
-                            _disengageFollow();
+                          if (ref.read(readerProvider).page == page) {
+                            // Programmatic jump to a pre-selected ayah: keep
+                            // its search/bookmark highlight.
+                            return;
                           }
+                          _disengageFollow();
                           ref.read(readerProvider.notifier).setPage(page);
                         },
                         itemBuilder: (context, index) {
@@ -419,6 +423,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       return;
     }
     final notifier = ref.read(readerProvider.notifier);
+    notifier.clearAyah();
     final chromeVisible = ref.read(readerProvider).chromeVisible;
     if (chromeVisible) {
       notifier.hideChrome();
