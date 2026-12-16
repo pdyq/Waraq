@@ -6,9 +6,8 @@ import '../navigation/settings_screen.dart';
 import '../navigation/about_screen.dart';
 import '../navigation/bookmarks_screen.dart';
 import '../navigation/colour_guide_screen.dart';
-import '../navigation/content_downloads_screen.dart';
+import '../navigation/downloads_screen.dart';
 import '../search/search_screen.dart';
-import '../audio/downloads_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -29,10 +28,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/about',
         builder: (context, state) => const AboutScreen(),
-      ),
-      GoRoute(
-        path: '/content-downloads',
-        builder: (context, state) => const ContentDownloadsScreen(),
       ),
       GoRoute(
         path: '/bookmarks',

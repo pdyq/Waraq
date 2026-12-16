@@ -182,5 +182,11 @@
   "aboutLicense": "الترخيص",
   "aboutPrivacy": "سياسة الخصوصية",
   "aboutSource": "الشيفرة المصدرية",
-  "done": "تم!"
+  "done": "تم!",
+  "recitation": "التلاوة",
+  "downloadsHint": "الترجمات والتفسير والتلاوة.",
+  "selectedCount": "تم تحديد {count}",
+  "deleted": "تم الحذف",
+  "selectModeHint": "اضغط مطولًا على سورة لتحديد عدة سور",
+  "clear": "مسح"
 }

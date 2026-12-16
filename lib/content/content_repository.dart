@@ -203,6 +203,93 @@ class ContentRepository {
     return tr >= total && tf >= total;
   }
 
+  bool translationSurahDownloaded(int surah, int edition) {
+    final total = surahMeta(surah).ayahs;
+    final count = db.db.select(
+      'SELECT COUNT(DISTINCT ayah_key) AS count FROM translations '
+      'WHERE edition = ? AND ayah_key LIKE ?',
+      [edition, '$surah:%'],
+    ).first['count'] as int;
+    return count >= total;
+  }
+
+  bool tafsirSurahDownloaded(int surah, int edition) {
+    final total = surahMeta(surah).ayahs;
+    final count = db.db.select(
+      'SELECT COUNT(DISTINCT ayah_key) AS count FROM tafsirs '
+      'WHERE edition = ? AND ayah_key LIKE ?',
+      [edition, '$surah:%'],
+    ).first['count'] as int;
+    return count >= total;
+  }
+
+  Future<void> downloadTranslationSurah(
+    int surah, {
+    required int edition,
+    String language = 'en',
+  }) async {
+    final verses = await client.chapterTranslations(
+      surah,
+      edition: edition,
+      language: language,
+    );
+    for (final entry in verses.entries) {
+      for (final translation in entry.value) {
+        db.db.execute(
+          'INSERT INTO translations(ayah_key, edition, lang, text, foot_notes) '
+          'VALUES(?, ?, ?, ?, ?) ON CONFLICT(ayah_key, edition) DO UPDATE SET '
+          'text = excluded.text, foot_notes = excluded.foot_notes',
+          [
+            entry.key,
+            edition,
+            language,
+            translation.text,
+            jsonEncode(translation.footNotes),
+          ],
+        );
+      }
+    }
+  }
+
+  Future<void> downloadTafsirSurah(int surah, {required int edition}) async {
+    final groups = await client.chapterTafsirs(surah, edition: edition);
+    for (final group in groups) {
+      final keys = group.groupFrom != null && group.groupTo != null
+          ? ayahKeysInRange(group.groupFrom!, group.groupTo!)
+          : const <String>[];
+      final targets = keys.isEmpty ? <String>[] : keys;
+      for (final key in targets) {
+        db.db.execute(
+          'INSERT INTO tafsirs(ayah_key, edition, text, group_from, group_to) '
+          'VALUES(?, ?, ?, ?, ?) ON CONFLICT(ayah_key, edition) DO UPDATE SET '
+          'text = excluded.text, group_from = excluded.group_from, '
+          'group_to = excluded.group_to',
+          [
+            key,
+            edition,
+            group.text,
+            group.groupFrom,
+            group.groupTo,
+          ],
+        );
+      }
+    }
+  }
+
+  void deleteTranslationSurah(int surah, int edition) {
+    db.db.execute(
+      'DELETE FROM translations WHERE edition = ? AND ayah_key LIKE ?',
+      [edition, '$surah:%'],
+    );
+  }
+
+  void deleteTafsirSurah(int surah, int edition) {
+    db.db.execute(
+      'DELETE FROM tafsirs WHERE edition = ? AND ayah_key LIKE ?',
+      [edition, '$surah:%'],
+    );
+  }
+
   int? pageOfAyah(String key) {
     final rows = db.db.select(
       'SELECT page FROM ayahs WHERE ayah_key = ?',

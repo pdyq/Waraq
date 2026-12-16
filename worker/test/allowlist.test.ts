@@ -24,6 +24,7 @@ describe("isAllowed", () => {
     expect(isAllowed("/qf/chapters")).toBe(true);
     expect(isAllowed("/qf/chapters/2")).toBe(true);
     expect(isAllowed("/qf/tafsirs/169/by_ayah/2:285")).toBe(true);
+    expect(isAllowed("/qf/tafsirs/169/by_chapter/2")).toBe(true);
   });
 
   it("rejects anything outside the allowlist", () => {

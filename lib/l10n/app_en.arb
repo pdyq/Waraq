@@ -223,5 +223,18 @@
       }
     }
   },
-  "done": "Done!"
+  "done": "Done!",
+  "recitation": "Recitation",
+  "downloadsHint": "Translations, tafsir and recitation.",
+  "selectedCount": "{count} selected",
+  "deleted": "Deleted",
+  "selectModeHint": "Long-press a surah to select multiple",
+  "clear": "Clear",
+  "@selectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

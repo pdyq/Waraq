@@ -263,14 +263,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
             CupertinoListTile(
-              leading: const _IconTile(AppIcons.notes),
-              padding: _kRowPadding,
-              title: Text(l10n.contentDownloads),
-              subtitle: Text(l10n.contentDownloadsHint),
-              trailing: const Icon(AppIcons.chevronForward, size: 16),
-              onTap: () => context.push('/content-downloads'),
-            ),
-            CupertinoListTile(
               leading: const _IconTile(AppIcons.refresh),
               padding: _kRowPadding,
               title: Text(l10n.contentUpdate),
@@ -529,23 +521,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.notes),
-                title: Text(l10n.contentDownloads),
-                subtitle: Text(l10n.contentDownloadsHint),
-                trailing: const Icon(AppIcons.chevronForward),
-                onTap: () => context.push('/content-downloads'),
-              ),
-              const SizedBox(height: 4),
               Text(
                 _storageLabel(downloads),
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: () => context.push('/downloads'),
-                child: Text(l10n.downloads),
+              const SizedBox(height: 6),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(AppIcons.download),
+                title: Text(l10n.downloads),
+                subtitle: Text(l10n.downloadsHint),
+                trailing: const Icon(AppIcons.chevronForward),
+                onTap: () => context.push('/downloads'),
               ),
             ],
           ),

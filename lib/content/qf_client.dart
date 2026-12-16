@@ -96,6 +96,111 @@ class QfClient {
     }
   }
 
+  /// Translations for every ayah of [surah] in one edition. Paginates if the
+  /// chapter exceeds the per-page cap.
+  Future<Map<String, List<VerseTranslation>>> chapterTranslations(
+    int surah, {
+    required int edition,
+    String language = 'en',
+  }) async {
+    final result = <String, List<VerseTranslation>>{};
+    var page = 1;
+    for (var guard = 0; guard < 12; guard++) {
+      final response = await _get(
+        'verses/by_chapter/$surah',
+        query: {
+          'language': language,
+          'translations': '$edition',
+          'per_page': '300',
+          'page': '$page',
+        },
+      );
+      for (final raw in _asList(response['verses'])) {
+        final verse = _asMap(raw);
+        if (verse == null) continue;
+        final key = verse['verse_key']?.toString();
+        if (key == null) continue;
+        final translations = _parseTranslations(verse['translations']);
+        if (translations.isNotEmpty) result[key] = translations;
+      }
+      final pagination = _asMap(response['pagination']);
+      final next = pagination?['next_page'];
+      if (next == null) break;
+      final nextPage = _asInt(next);
+      if (nextPage <= page) break;
+      page = nextPage;
+    }
+    return result;
+  }
+
+  /// Grouped tafsir passages for every ayah of [surah]. QF stores a grouped
+  /// passage's text on its first ayah and leaves later ayahs empty in the
+  /// chapter listing, so consecutive empty rows are attached to the open
+  /// passage.
+  Future<List<VerseTafsir>> chapterTafsirs(
+    int surah, {
+    required int edition,
+  }) async {
+    final entries = <Map<String, Object?>>[];
+    var page = 1;
+    for (var guard = 0; guard < 12; guard++) {
+      final response = await _get(
+        'tafsirs/$edition/by_chapter/$surah',
+        query: {'per_page': '300', 'page': '$page'},
+      );
+      for (final raw in _asList(response['tafsirs'])) {
+        final map = _asMap(raw);
+        if (map != null) entries.add(map);
+      }
+      final pagination = _asMap(response['pagination']);
+      final next = pagination?['next_page'];
+      if (next == null) break;
+      final nextPage = _asInt(next);
+      if (nextPage <= page) break;
+      page = nextPage;
+    }
+
+    final groups = <VerseTafsir>[];
+    String? from;
+    String? to;
+    String? text;
+    var resourceId = edition;
+    void flush() {
+      final currentText = text;
+      if (from != null && currentText != null && currentText.trim().isNotEmpty) {
+        groups.add(
+          VerseTafsir(
+            edition: resourceId,
+            text: currentText,
+            groupFrom: from,
+            groupTo: to ?? from,
+          ),
+        );
+      }
+      from = null;
+      to = null;
+      text = null;
+    }
+
+    for (final entry in entries) {
+      final key = entry['verse_key']?.toString();
+      if (key == null) continue;
+      final value = (entry['text'] ?? '').toString();
+      if (value.trim().isNotEmpty) {
+        flush();
+        from = key;
+        to = key;
+        text = value;
+        final id = _asInt(entry['resource_id']);
+        resourceId = id == 0 ? edition : id;
+      } else if (from != null) {
+        to = key;
+      }
+    }
+    flush();
+    return groups;
+  }
+
   /// Per-word tajweed mark-up for every word on [page], keyed
   /// `surah:ayah:word`. Ayah-number markers are skipped.
   Future<Map<String, String>> pageTajweed(int page) async {
