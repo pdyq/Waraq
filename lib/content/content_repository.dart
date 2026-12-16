@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../core/quran_meta.dart';
 import '../data/database.dart';
 import 'models.dart';
 import 'qf_client.dart';
@@ -130,6 +131,49 @@ class ContentRepository {
       [key],
     );
     return rows.isEmpty ? '' : normalizeQuranText(rows.first['text'] as String);
+  }
+
+  Map<int, int> translationCountsBySurah(int edition) {
+    final rows = db.db.select(
+      "SELECT CAST(substr(ayah_key, 1, instr(ayah_key, ':') - 1) AS INTEGER) "
+      'AS surah, COUNT(DISTINCT ayah_key) AS count FROM translations '
+      'WHERE edition = ? GROUP BY surah',
+      [edition],
+    );
+    return {
+      for (final row in rows) row['surah'] as int: row['count'] as int,
+    };
+  }
+
+  Map<int, int> tafsirCountsBySurah(int edition) {
+    final rows = db.db.select(
+      "SELECT CAST(substr(ayah_key, 1, instr(ayah_key, ':') - 1) AS INTEGER) "
+      'AS surah, COUNT(DISTINCT ayah_key) AS count FROM tafsirs '
+      'WHERE edition = ? GROUP BY surah',
+      [edition],
+    );
+    return {
+      for (final row in rows) row['surah'] as int: row['count'] as int,
+    };
+  }
+
+  bool surahDownloaded(
+    int surah, {
+    required int translationEdition,
+    required int tafsirEdition,
+  }) {
+    final total = surahMeta(surah).ayahs;
+    final tr = db.db.select(
+      'SELECT COUNT(DISTINCT ayah_key) AS count FROM translations '
+      'WHERE edition = ? AND ayah_key LIKE ?',
+      [translationEdition, '$surah:%'],
+    ).first['count'] as int;
+    final tf = db.db.select(
+      'SELECT COUNT(DISTINCT ayah_key) AS count FROM tafsirs '
+      'WHERE edition = ? AND ayah_key LIKE ?',
+      [tafsirEdition, '$surah:%'],
+    ).first['count'] as int;
+    return tr >= total && tf >= total;
   }
 
   int? pageOfAyah(String key) {

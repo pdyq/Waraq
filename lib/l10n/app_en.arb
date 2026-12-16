@@ -182,5 +182,20 @@
         "type": "String"
       }
     }
-  }
+  },
+  "contentDownloads": "Translations & tafsir",
+  "contentDownloadsHint": "Save the current translation and tafsir by surah for offline reading.",
+  "downloadAllContent": "Download all",
+  "surahProgress": "{done} / {total} ayahs",
+  "@surahProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "stop": "Stop"
 }

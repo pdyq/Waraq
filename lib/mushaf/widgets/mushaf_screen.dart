@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,6 +36,9 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   bool _guideStarted = false;
   bool _scrubberOpen = false;
   bool _prefetchedInitial = false;
+  final Set<String> _prefetchedAyahs = {};
+  final List<String> _prefetchQueue = [];
+  bool _prefetchingAyahs = false;
 
   /// Breathing room between the text block and the chrome bars.
   static const double _chromeClearance = 8;
@@ -184,6 +189,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
           .where((page) => page >= 1 && page <= kMadaniPageCount);
       ref.read(mushafEngineProvider).prefetch(nearby);
       _warmTajweed(nearby);
+      _prefetchPageContent(next);
     });
 
     if (ready.hasValue) {
@@ -332,6 +338,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                 candidate >= 1 && candidate <= kMadaniPageCount);
         ref.read(mushafEngineProvider).prefetch(nearby);
         _warmTajweed(nearby);
+        _prefetchPageContent(page);
       });
     }
     if (!_guideStarted && !ref.read(settingsProvider).gestureHintsSeen) {
@@ -341,6 +348,44 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
         if (ref.read(settingsProvider).gestureHintsSeen) return;
         ref.read(gestureGuideProvider.notifier).start();
       });
+    }
+  }
+
+  void _prefetchPageContent(int page) {
+    if (!ref.read(qfClientProvider).isConfigured) return;
+    final keys = ref.read(contentRepositoryProvider).ayahKeysOnPage(page);
+    for (final key in keys) {
+      if (_prefetchedAyahs.add(key)) _prefetchQueue.add(key);
+    }
+    unawaited(_pumpContentPrefetch());
+  }
+
+  Future<void> _pumpContentPrefetch() async {
+    if (_prefetchingAyahs) return;
+    _prefetchingAyahs = true;
+    try {
+      while (mounted && _prefetchQueue.isNotEmpty) {
+        final key = _prefetchQueue.removeAt(0);
+        final settings = ref.read(settingsProvider);
+        try {
+          await ref.read(contentRepositoryProvider).ayah(
+                key,
+                translationEdition: settings.translationEdition,
+                tafsirEdition:
+                    settings.tafsirEditionFor(settings.uiLanguage),
+                language: settings.wordsLanguage,
+              );
+        } on Object {
+          _prefetchedAyahs.remove(key);
+          for (final pending in _prefetchQueue) {
+            _prefetchedAyahs.remove(pending);
+          }
+          _prefetchQueue.clear();
+          break;
+        }
+      }
+    } finally {
+      _prefetchingAyahs = false;
     }
   }
 

@@ -158,5 +158,10 @@
   "downloading": "جارٍ التنزيل",
   "recentSearches": "عمليات البحث الأخيرة",
   "clearHistory": "مسح السجل",
-  "viewingRange": "[عرض {from}-{to}]"
+  "viewingRange": "[عرض {from}-{to}]",
+  "contentDownloads": "الترجمات والتفسير",
+  "contentDownloadsHint": "احفظ الترجمة والتفسير الحاليين حسب السورة للقراءة دون اتصال.",
+  "downloadAllContent": "تنزيل الكل",
+  "surahProgress": "{done} / {total} آية",
+  "stop": "إيقاف"
 }
