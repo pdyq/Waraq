@@ -57,4 +57,5 @@ abstract final class AppIcons {
   static const IconData tajweed = Icons.color_lens_rounded;
   static const IconData mushaf = Icons.menu_book_rounded;
   static const IconData ayahView = Icons.format_quote_rounded;
+  static const IconData stretch = Icons.aspect_ratio_rounded;
 }

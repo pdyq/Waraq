@@ -18,6 +18,7 @@ void main() {
       expect(settings.tajweedColors, isTrue);
       expect(settings.tajweedMushaf, isTrue);
       expect(settings.tajweedAyahView, isTrue);
+      expect(settings.allowStretching, isTrue);
     });
 
     test('unknown languages fall back to the english tafsir', () {
@@ -42,6 +43,7 @@ void main() {
         tajweedColors: true,
         tajweedMushaf: false,
         tajweedAyahView: false,
+        allowStretching: false,
       );
       final decoded = WaraqSettings.decode(original.encode());
       expect(decoded.alwaysShowPageNumber, isTrue);
@@ -56,6 +58,7 @@ void main() {
       expect(decoded.tajweedColors, isTrue);
       expect(decoded.tajweedMushaf, isFalse);
       expect(decoded.tajweedAyahView, isFalse);
+      expect(decoded.allowStretching, isFalse);
     });
 
     test('bad input falls back to defaults', () {

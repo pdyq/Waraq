@@ -170,6 +170,9 @@ class SettingsController extends StateNotifier<WaraqSettings> {
 
   void setTajweedAyahView(bool value) =>
       update((s) => s.withTajweedAyahView(value));
+
+  void setAllowStretching(bool value) =>
+      update((s) => s.copyWith(allowStretching: value));
 }
 
 @immutable

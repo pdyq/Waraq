@@ -544,7 +544,7 @@ class _SpreadView extends StatelessWidget {
       padBottom: padBottom,
       padSide: 0,
       fillHeight: false,
-      stretchWidth: isSpread,
+      stretchWidth: isSpread && settings.allowStretching,
       paper: palette.paper,
       ink: palette.ink,
     );

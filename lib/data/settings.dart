@@ -21,6 +21,7 @@ class WaraqSettings {
     this.tajweedColors = true,
     this.tajweedMushaf = true,
     this.tajweedAyahView = true,
+    this.allowStretching = true,
   });
 
   final bool alwaysShowPageNumber;
@@ -37,6 +38,7 @@ class WaraqSettings {
   final bool tajweedColors;
   final bool tajweedMushaf;
   final bool tajweedAyahView;
+  final bool allowStretching;
 
   int tafsirEditionFor(String language) {
     return tafsirEditionByLanguage[language] ??
@@ -59,6 +61,7 @@ class WaraqSettings {
     bool? tajweedColors,
     bool? tajweedMushaf,
     bool? tajweedAyahView,
+    bool? allowStretching,
   }) {
     return WaraqSettings(
       alwaysShowPageNumber: alwaysShowPageNumber ?? this.alwaysShowPageNumber,
@@ -77,6 +80,7 @@ class WaraqSettings {
       tajweedColors: tajweedColors ?? this.tajweedColors,
       tajweedMushaf: tajweedMushaf ?? this.tajweedMushaf,
       tajweedAyahView: tajweedAyahView ?? this.tajweedAyahView,
+      allowStretching: allowStretching ?? this.allowStretching,
     );
   }
 
@@ -122,6 +126,7 @@ class WaraqSettings {
         'tajweedColors': tajweedColors,
         'tajweedMushaf': tajweedMushaf,
         'tajweedAyahView': tajweedAyahView,
+        'allowStretching': allowStretching,
       };
 
   factory WaraqSettings.fromJson(Map<String, Object?> json) {
@@ -159,6 +164,8 @@ class WaraqSettings {
       tajweedMushaf: json['tajweedMushaf'] as bool? ?? fallback.tajweedMushaf,
       tajweedAyahView: json['tajweedAyahView'] as bool? ??
           fallback.tajweedAyahView,
+      allowStretching: json['allowStretching'] as bool? ??
+          fallback.allowStretching,
     );
   }
 

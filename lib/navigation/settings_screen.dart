@@ -171,6 +171,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   .setShowTransliteration(!settings.showTransliteration),
             ),
             CupertinoListTile(
+              leading: const _IconTile(AppIcons.stretch),
+              padding: _kRowPadding,
+              title: Text(l10n.allowStretching),
+              subtitle: Text(l10n.allowStretchingHint),
+              trailing: AdaptiveSwitch(
+                value: settings.allowStretching,
+                onChanged: (value) => ref
+                    .read(settingsProvider.notifier)
+                    .setAllowStretching(value),
+              ),
+              onTap: () => ref
+                  .read(settingsProvider.notifier)
+                  .setAllowStretching(!settings.allowStretching),
+            ),
+            CupertinoListTile(
               leading: const _IconTile(AppIcons.palette),
               padding: _kRowPadding,
               title: Text(l10n.colourGuide),
@@ -351,6 +366,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onChanged: (value) => ref
                     .read(settingsProvider.notifier)
                     .setShowTransliteration(value),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.allowStretching),
+                subtitle: Text(l10n.allowStretchingHint),
+                value: settings.allowStretching,
+                onChanged: (value) => ref
+                    .read(settingsProvider.notifier)
+                    .setAllowStretching(value),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,

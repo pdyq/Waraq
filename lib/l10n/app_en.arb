@@ -156,5 +156,7 @@
   "tajweedSilent": "Silent letters & hamzat wasl",
   "tajweedMushaf": "Mushaf",
   "tajweedAyahView": "Ayah Sheet",
-  "guideTabTajweed": "Tajweed"
+  "guideTabTajweed": "Tajweed",
+  "allowStretching": "Allow stretching",
+  "allowStretchingHint": "Capped at 1.3×. Fills landscape blank space, but may look unusual."
 }
