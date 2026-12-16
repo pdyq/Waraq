@@ -182,6 +182,17 @@ class _ContentDownloadsScreenState
           }
         });
         _refreshStatus();
+        if (!cancelled && !failed && !fromAll && mounted) {
+          final l10n = AppLocalizations.of(context);
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(l10n.done),
+                duration: const Duration(milliseconds: 1400),
+              ),
+            );
+        }
       }
     }
   }
@@ -195,10 +206,12 @@ class _ContentDownloadsScreenState
     final defaultEditions = settings.translationEdition == 20 &&
         (settings.tafsirEditionFor(settings.uiLanguage) == 91 ||
             settings.tafsirEditionFor(settings.uiLanguage) == 169);
+    var ok = true;
     try {
       if (defaultEditions) {
         final report =
             await ref.read(syncServiceProvider).update(force: true);
+        ok = report.ok;
         if (mounted && !report.ok) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text(report.error ?? '')),
@@ -213,12 +226,24 @@ class _ContentDownloadsScreenState
         }
       }
     } finally {
+      final wasCancelled = _cancelRequested;
       if (mounted) {
         setState(() {
           _downloadingAll = false;
           _cancelRequested = false;
         });
         _refreshStatus();
+        if (ok && !wasCancelled) {
+          final l10n = AppLocalizations.of(context);
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(l10n.done),
+                duration: const Duration(milliseconds: 1400),
+              ),
+            );
+        }
       }
     }
   }

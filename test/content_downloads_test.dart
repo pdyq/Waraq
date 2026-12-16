@@ -41,4 +41,32 @@ void main() {
     );
     db.close();
   });
+
+  test('later ayahs of a grouped tafsir reuse the passage', () {
+    final db = WaraqDb.inMemory();
+    final repository = ContentRepository(
+      db: db,
+      client: QfClient(baseUrl: ''),
+    );
+    db.db.execute(
+      'INSERT INTO tafsirs(ayah_key, edition, text, group_from, group_to) '
+      'VALUES (?, ?, ?, ?, ?)',
+      ['2:285', 169, 'Passage for two ayahs', '2:285', '2:286'],
+    );
+    final first = repository.cachedAyah(
+      '2:285',
+      translationEdition: 20,
+      tafsirEdition: 169,
+    );
+    final second = repository.cachedAyah(
+      '2:286',
+      translationEdition: 20,
+      tafsirEdition: 169,
+    );
+    expect(first.tafsir?.text, 'Passage for two ayahs');
+    expect(second.tafsir?.text, 'Passage for two ayahs');
+    expect(second.tafsir?.groupFrom, '2:285');
+    expect(second.tafsir?.groupTo, '2:286');
+    db.close();
+  });
 }

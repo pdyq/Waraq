@@ -158,7 +158,7 @@
   "downloading": "جارٍ التنزيل",
   "recentSearches": "عمليات البحث الأخيرة",
   "clearHistory": "مسح السجل",
-  "viewingRange": "[عرض {from}-{to}]",
+  "viewingRange": "عرض {from}-{to}",
   "contentDownloads": "الترجمات والتفسير",
   "contentDownloadsHint": "احفظ الترجمة والتفسير الحاليين حسب السورة للقراءة دون اتصال.",
   "downloadAllContent": "تنزيل الكل",
@@ -181,5 +181,6 @@
   "publisherLabel": "مجمع الملك فهد لطباعة المصحف الشريف",
   "aboutLicense": "الترخيص",
   "aboutPrivacy": "سياسة الخصوصية",
-  "aboutSource": "الشيفرة المصدرية"
+  "aboutSource": "الشيفرة المصدرية",
+  "done": "تم!"
 }

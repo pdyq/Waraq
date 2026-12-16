@@ -168,3 +168,26 @@ AyahRef? previousAyahRef(AyahRef ayah) {
   final previous = surahMeta(ayah.surah - 1);
   return AyahRef(ayah.surah - 1, previous.ayahs);
 }
+
+
+/// Every ayah key from [from] to [to] inclusive, in mushaf order. Returns an
+/// empty list when either key is invalid or the range is reversed.
+List<String> ayahKeysInRange(String from, String to) {
+  final AyahRef start;
+  final AyahRef end;
+  try {
+    start = AyahRef.parse(from);
+    end = AyahRef.parse(to);
+  } on FormatException {
+    return const [];
+  }
+  if (end.compareTo(start) < 0) return const [];
+  final keys = <String>[];
+  AyahRef? current = start;
+  while (current != null && current.compareTo(end) <= 0) {
+    keys.add(current.key);
+    if (keys.length > 1000) break;
+    current = nextAyahRef(current);
+  }
+  return keys;
+}

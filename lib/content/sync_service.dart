@@ -1,3 +1,4 @@
+import '../core/quran_meta.dart';
 import '../data/database.dart';
 import 'models.dart';
 import 'qf_client.dart';
@@ -180,19 +181,27 @@ class SyncService {
     if (group == 'tafsirs') {
       final text = data['text']?.toString();
       if (text == null) return false;
-      db.db.execute(
-        'INSERT INTO tafsirs(ayah_key, edition, text, group_from, group_to) '
-        'VALUES(?, ?, ?, ?, ?) ON CONFLICT(ayah_key, edition) DO UPDATE SET '
-        'text = excluded.text, group_from = excluded.group_from, '
-        'group_to = excluded.group_to',
-        [
-          key,
-          edition,
-          text,
-          data['group_verse_key_from']?.toString(),
-          data['group_verse_key_to']?.toString(),
-        ],
-      );
+      final groupFrom = data['group_verse_key_from']?.toString();
+      final groupTo = data['group_verse_key_to']?.toString();
+      final ranged = groupFrom != null && groupTo != null
+          ? ayahKeysInRange(groupFrom, groupTo)
+          : const <String>[];
+      final targets = ranged.isEmpty ? [key] : ranged;
+      for (final ayahKey in targets) {
+        db.db.execute(
+          'INSERT INTO tafsirs(ayah_key, edition, text, group_from, group_to) '
+          'VALUES(?, ?, ?, ?, ?) ON CONFLICT(ayah_key, edition) DO UPDATE SET '
+          'text = excluded.text, group_from = excluded.group_from, '
+          'group_to = excluded.group_to',
+          [
+            ayahKey,
+            edition,
+            text,
+            groupFrom,
+            groupTo,
+          ],
+        );
+      }
       return true;
     }
 

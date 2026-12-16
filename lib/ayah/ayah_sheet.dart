@@ -433,11 +433,14 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
         if (tafsir.isGrouped)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              l10n.viewingRange(tafsir.groupFrom!, tafsir.groupTo!),
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+            child: Center(
+              child: Text(
+                l10n.viewingRange(tafsir.groupFrom!, tafsir.groupTo!),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+              ),
             ),
           ),
         TafsirText(html: tafsir.text),
@@ -1690,7 +1693,13 @@ class _CopySheet extends StatelessWidget {
           if (tafsirRange != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
-              child: Text(tafsirRange!, style: muted),
+              child: Center(
+                child: Text(
+                  tafsirRange!,
+                  textAlign: TextAlign.center,
+                  style: muted,
+                ),
+              ),
             ),
           Padding(
             padding: const EdgeInsets.only(right: 10),

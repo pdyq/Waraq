@@ -172,7 +172,7 @@
   "downloading": "Downloading",
   "recentSearches": "Recent searches",
   "clearHistory": "Clear history",
-  "viewingRange": "[Viewing {from}-{to}]",
+  "viewingRange": "Viewing {from}-{to}",
   "@viewingRange": {
     "placeholders": {
       "from": {
@@ -222,5 +222,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "done": "Done!"
 }

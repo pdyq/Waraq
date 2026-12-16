@@ -184,3 +184,15 @@ String _decodeEntities(String input) {
         return code == null ? m.group(0)! : String.fromCharCode(code);
       });
 }
+
+
+final RegExp _arabicLetter = RegExp(r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]');
+final RegExp _latinLetter = RegExp(r'[A-Za-z]');
+
+/// True when a block reads as Arabic (used to pick Amiri and RTL alignment).
+bool isArabicDominant(String text) {
+  final arabic = _arabicLetter.allMatches(text).length;
+  if (arabic == 0) return false;
+  final latin = _latinLetter.allMatches(text).length;
+  return arabic >= latin;
+}

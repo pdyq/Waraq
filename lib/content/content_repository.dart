@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../core/quran_meta.dart';
 import '../data/database.dart';
+import '../core/refs.dart';
 import 'models.dart';
 import 'qf_client.dart';
 import 'quran_text.dart';
@@ -91,6 +92,32 @@ class ContentRepository {
         groupFrom: row['group_from'] as String?,
         groupTo: row['group_to'] as String?,
       );
+    } else {
+      // A grouped tafsir may only be stored under the first ayah of its
+      // passage (for example after Content Sync); match the whole range.
+      final keyRef = _tryAyahRef(key);
+      if (keyRef != null) {
+        final rows = db.db.select(
+          'SELECT edition, text, group_from, group_to FROM tafsirs '
+          'WHERE edition = ? AND group_from IS NOT NULL '
+          'AND group_to IS NOT NULL',
+          [tafsirEdition],
+        );
+        for (final row in rows) {
+          final from = _tryAyahRef(row['group_from'] as String?);
+          final to = _tryAyahRef(row['group_to'] as String?);
+          if (from == null || to == null) continue;
+          if (keyRef.compareTo(from) >= 0 && keyRef.compareTo(to) <= 0) {
+            tafsir = VerseTafsir(
+              edition: row['edition'] as int,
+              text: row['text'] as String,
+              groupFrom: row['group_from'] as String?,
+              groupTo: row['group_to'] as String?,
+            );
+            break;
+          }
+        }
+      }
     }
 
     final words = [
@@ -326,19 +353,27 @@ class ContentRepository {
     }
     final tafsir = content.tafsir;
     if (tafsir != null) {
-      db.db.execute(
-        'INSERT INTO tafsirs(ayah_key, edition, text, group_from, group_to) '
-        'VALUES(?, ?, ?, ?, ?) ON CONFLICT(ayah_key, edition) DO UPDATE SET '
-        'text = excluded.text, group_from = excluded.group_from, '
-        'group_to = excluded.group_to',
-        [
-          content.key,
-          tafsir.edition,
-          tafsir.text,
-          tafsir.groupFrom,
-          tafsir.groupTo,
-        ],
-      );
+      final keys = tafsir.groupFrom != null && tafsir.groupTo != null
+          ? ayahKeysInRange(tafsir.groupFrom!, tafsir.groupTo!)
+          : const <String>[];
+      final targets = keys.isEmpty
+          ? [content.key]
+          : {...keys, content.key};
+      for (final key in targets) {
+        db.db.execute(
+          'INSERT INTO tafsirs(ayah_key, edition, text, group_from, group_to) '
+          'VALUES(?, ?, ?, ?, ?) ON CONFLICT(ayah_key, edition) DO UPDATE SET '
+          'text = excluded.text, group_from = excluded.group_from, '
+          'group_to = excluded.group_to',
+          [
+            key,
+            tafsir.edition,
+            tafsir.text,
+            tafsir.groupFrom,
+            tafsir.groupTo,
+          ],
+        );
+      }
     }
     for (final word in content.words) {
       db.db.execute(
@@ -362,3 +397,13 @@ class ContentRepository {
 
 String? _arabic(String? text) =>
     text == null ? null : stripWaqfMarks(normalizeQuranText(text));
+
+
+AyahRef? _tryAyahRef(String? key) {
+  if (key == null) return null;
+  try {
+    return AyahRef.parse(key);
+  } on FormatException {
+    return null;
+  }
+}

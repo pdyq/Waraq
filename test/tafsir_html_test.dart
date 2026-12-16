@@ -32,6 +32,13 @@ void main() {
     expect(blocks.single.text, 'Hello world!');
   });
 
+  test('detects Arabic-dominant blocks', () {
+    expect(isArabicDominant('قُلْ هُوَ ٱللَّهُ أَحَدٌ'), isTrue);
+    expect(isArabicDominant('«مَنْ قَرَأَ بِالْآيَتَيْنِ»'), isTrue);
+    expect(isArabicDominant('The Hadiths on the Virtue of These Two Ayat'), isFalse);
+    expect(isArabicDominant('He said «مَنْ قَرَأَ» in the hadith'), isFalse);
+  });
+
   test('handles plain text without tags', () {
     final blocks = parseTafsirHtml('Plain tafsir text.');
     expect(blocks.single.kind, TafsirBlockKind.paragraph);
