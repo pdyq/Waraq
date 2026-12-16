@@ -66,6 +66,7 @@ class QfClient {
     required int tafsirEdition,
     String language = 'en',
   }) async {
+    final tafsirFuture = _tafsirOrNull(tafsirEdition, key);
     final response = await _get(
       'verses/by_key/$key',
       query: {
@@ -76,14 +77,7 @@ class QfClient {
         'word_fields': 'text_uthmani,transliteration,translation',
       },
     );
-    Map<String, Object?>? tafsirResponse;
-    try {
-      tafsirResponse = await _get('tafsirs/$tafsirEdition/by_ayah/$key');
-    } on ContentUnavailable {
-      tafsirResponse = null;
-    } on Object {
-      tafsirResponse = null;
-    }
+    final tafsirResponse = await tafsirFuture;
     final verse = _asMap(response['verse']) ?? const {};
     return AyahContent(
       key: key,
@@ -92,6 +86,14 @@ class QfClient {
       words: _parseWords(verse['words']),
       tajweed: verse['text_uthmani_tajweed']?.toString(),
     );
+  }
+
+  Future<Map<String, Object?>?> _tafsirOrNull(int edition, String key) async {
+    try {
+      return await _get('tafsirs/$edition/by_ayah/$key');
+    } on Object {
+      return null;
+    }
   }
 
   /// Per-word tajweed mark-up for every word on [page], keyed

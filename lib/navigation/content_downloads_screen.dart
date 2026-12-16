@@ -144,6 +144,7 @@ class _ContentDownloadsScreenState
       _progress[surah.number] = 0;
     });
     var cancelled = false;
+    var failed = false;
     try {
       for (var ayah = 1; ayah <= total; ayah++) {
         if (!mounted) return;
@@ -162,6 +163,7 @@ class _ContentDownloadsScreenState
         setState(() => _progress[surah.number] = ayah / total);
       }
     } on Object catch (error) {
+      failed = true;
       if (mounted) {
         final message = error is Exception
             ? error.toString().replaceFirst(RegExp(r'^[A-Za-z]+Exception:?\s*'), '')
@@ -175,7 +177,7 @@ class _ContentDownloadsScreenState
         setState(() {
           _active.remove(surah.number);
           _progress.remove(surah.number);
-          if (!cancelled && !_cancelRequested) {
+          if (!cancelled && !failed && !_cancelRequested) {
             _downloaded[surah.number] = true;
           }
         });
