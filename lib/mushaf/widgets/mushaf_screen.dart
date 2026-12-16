@@ -39,6 +39,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   final Set<String> _prefetchedAyahs = {};
   final List<String> _prefetchQueue = [];
   bool _prefetchingAyahs = false;
+  int? _jumpTarget;
 
   /// Breathing room between the text block and the chrome bars.
   static const double _chromeClearance = 8;
@@ -102,18 +103,23 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       ? spreadIndexForPage(page)
       : page.clamp(1, kMadaniPageCount) - 1;
 
-  void _animateToPage(int page) {
+  Future<void> _animateToPage(int page) async {
     final controller = _controller;
     if (controller == null || !controller.hasClients) return;
-    if (reduceMotionOf(context)) {
-      controller.jumpToPage(_indexOf(page));
-      return;
+    _jumpTarget = page;
+    try {
+      if (reduceMotionOf(context)) {
+        controller.jumpToPage(_indexOf(page));
+        return;
+      }
+      await controller.animateToPage(
+        _indexOf(page),
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    } finally {
+      if (_jumpTarget == page) _jumpTarget = null;
     }
-    controller.animateToPage(
-      _indexOf(page),
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
-    );
   }
 
   /// Jumps without the turn animation: used by the chrome so the glass overlay
@@ -121,7 +127,11 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   void _jumpToPageInstant(int page) {
     final controller = _controller;
     if (controller == null || !controller.hasClients) return;
+    _jumpTarget = page;
     controller.jumpToPage(_indexOf(page));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_jumpTarget == page) _jumpTarget = null;
+    });
   }
 
   @override
@@ -236,6 +246,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                         itemCount:
                             spreadMode ? spreadCount() : kMadaniPageCount,
                         onPageChanged: (index) {
+                          // Ignore intermediate pages while a programmatic
+                          // jump animates; otherwise the jump clears the
+                          // search/bookmark highlight.
+                          if (_jumpTarget != null) return;
                           final page = spreadMode
                               ? firstPageOfSpreadIndex(index)
                               : index + 1;
