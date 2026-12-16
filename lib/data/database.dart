@@ -5,7 +5,7 @@ class WaraqDb {
 
   final Database db;
 
-  static const int schemaVersion = 6;
+  static const int schemaVersion = 7;
 
   static WaraqDb open(String path) {
     final db = sqlite3.open(path);
@@ -83,6 +83,11 @@ class WaraqDb {
           segments TEXT,
           error TEXT,
           PRIMARY KEY (reciter, chapter)
+        );
+        CREATE TABLE IF NOT EXISTS search_history (
+          query TEXT PRIMARY KEY,
+          searched_at INTEGER NOT NULL,
+          seq INTEGER NOT NULL DEFAULT 0
         );
         CREATE TABLE IF NOT EXISTS audio_resume (
           id INTEGER PRIMARY KEY CHECK (id = 1),

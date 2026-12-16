@@ -111,6 +111,36 @@ class SearchRepository {
     ];
   }
 
+  List<String> history({int limit = 12}) {
+    final rows = db.db.select(
+      'SELECT query FROM search_history ORDER BY seq DESC LIMIT ?',
+      [limit],
+    );
+    return [for (final row in rows) row['query'] as String];
+  }
+
+  void addHistory(String query) {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+    final next = db.db.select(
+      'SELECT COALESCE(MAX(seq), 0) + 1 AS seq FROM search_history',
+    ).first['seq'] as int;
+    db.db.execute(
+      'INSERT INTO search_history(query, searched_at, seq) VALUES(?, ?, ?) '
+      'ON CONFLICT(query) DO UPDATE SET searched_at = excluded.searched_at, '
+      'seq = excluded.seq',
+      [trimmed, DateTime.now().millisecondsSinceEpoch, next],
+    );
+  }
+
+  void removeHistory(String query) {
+    db.db.execute('DELETE FROM search_history WHERE query = ?', [query]);
+  }
+
+  void clearHistory() {
+    db.db.execute('DELETE FROM search_history;');
+  }
+
   int get indexedAyahCount {
     final rows = db.db.select('SELECT COUNT(*) AS count FROM ayahs');
     return rows.first['count'] as int;

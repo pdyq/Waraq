@@ -169,5 +169,7 @@
   "share": "Share",
   "copied": "Copied",
   "downloadFailed": "Download failed",
-  "downloading": "Downloading"
+  "downloading": "Downloading",
+  "recentSearches": "Recent searches",
+  "clearHistory": "Clear history"
 }

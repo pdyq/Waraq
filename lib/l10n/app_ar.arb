@@ -155,5 +155,7 @@
   "share": "مشاركة",
   "copied": "تم النسخ",
   "downloadFailed": "فشل التنزيل",
-  "downloading": "جارٍ التنزيل"
+  "downloading": "جارٍ التنزيل",
+  "recentSearches": "عمليات البحث الأخيرة",
+  "clearHistory": "مسح السجل"
 }
