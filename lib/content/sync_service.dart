@@ -25,7 +25,7 @@ class SyncService {
   final QfClient client;
 
   static const String resources =
-      'translations:20;tafsirs:91;tafsirs:169;word_by_word_translations:59;chapter_recitations:7';
+      'translations:20;tafsirs:91,169;word_by_word_translations:59;chapter_recitations:7';
 
   DateTime? lastSync() {
     final rows = db.db.select(
@@ -60,8 +60,16 @@ class SyncService {
         bootstrap: token == null,
       );
 
-      final updated = await _applyChanges(_asList(response['sync.mutations']));
-      final nextToken = response['next_sync_token']?.toString();
+      final sync = response['sync'];
+      final body = sync is Map
+          ? {for (final entry in sync.entries) entry.key.toString(): entry.value}
+          : response;
+      final updated = await _applyChanges(
+        _asList(body['mutations'] ?? response['sync.mutations']),
+      );
+      final nextToken = (body['next_sync_token'] ??
+              response['next_sync_token'])
+          ?.toString();
       _saveState(nextToken ?? token, now);
       return SyncReport(at: now, updatedResources: updated);
     } on ContentUnavailable catch (error) {
@@ -103,6 +111,7 @@ class SyncService {
       if ((type == 'RESOURCE_CREATE' || type == 'RESOURCE_INVALIDATE') &&
           snapshotUrl != null &&
           id > 0) {
+        if (group != 'translations' && group != 'tafsirs') continue;
         final snapshot = await client.snapshot(group, id);
         if (_applySnapshot(group, id, _asList(snapshot['records']))) {
           updated++;
