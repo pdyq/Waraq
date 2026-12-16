@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,10 +22,13 @@ class WaraqApp extends ConsumerStatefulWidget {
 
 class _WaraqAppState extends ConsumerState<WaraqApp>
     with WidgetsBindingObserver {
+  DateTime? _lastAutoSyncAttempt;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _autoSync());
   }
 
   @override
@@ -34,7 +39,24 @@ class _WaraqAppState extends ConsumerState<WaraqApp>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refreshAccent();
+    if (state == AppLifecycleState.resumed) {
+      _refreshAccent();
+      _autoSync();
+    }
+  }
+
+  void _autoSync() {
+    final interval = ref.read(settingsProvider).autoSyncInterval;
+    if (interval.maxAge == null) return;
+    final now = DateTime.now();
+    final previous = _lastAutoSyncAttempt;
+    if (previous != null && now.difference(previous) < const Duration(minutes: 15)) {
+      return;
+    }
+    _lastAutoSyncAttempt = now;
+    unawaited(
+      ref.read(syncServiceProvider).update(maxAge: interval.maxAge),
+    );
   }
 
   /// The system accent can change in Settings while the app is backgrounded.

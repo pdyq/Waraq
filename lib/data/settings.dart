@@ -4,6 +4,18 @@ import 'package:flutter/foundation.dart';
 
 enum PaperTheme { paper, sepia, evening, night }
 
+enum AutoSyncInterval { day, week, month, never }
+
+extension AutoSyncIntervalX on AutoSyncInterval {
+  /// How old the last sync must be before automatic sync runs.
+  Duration? get maxAge => switch (this) {
+        AutoSyncInterval.day => const Duration(days: 1),
+        AutoSyncInterval.week => const Duration(days: 7),
+        AutoSyncInterval.month => const Duration(days: 30),
+        AutoSyncInterval.never => null,
+      };
+}
+
 @immutable
 class WaraqSettings {
   const WaraqSettings({
@@ -22,6 +34,7 @@ class WaraqSettings {
     this.tajweedMushaf = true,
     this.tajweedAyahView = true,
     this.allowStretching = true,
+    this.autoSyncInterval = AutoSyncInterval.week,
   });
 
   final bool alwaysShowPageNumber;
@@ -39,6 +52,7 @@ class WaraqSettings {
   final bool tajweedMushaf;
   final bool tajweedAyahView;
   final bool allowStretching;
+  final AutoSyncInterval autoSyncInterval;
 
   int tafsirEditionFor(String language) {
     return tafsirEditionByLanguage[language] ??
@@ -62,6 +76,7 @@ class WaraqSettings {
     bool? tajweedMushaf,
     bool? tajweedAyahView,
     bool? allowStretching,
+    AutoSyncInterval? autoSyncInterval,
   }) {
     return WaraqSettings(
       alwaysShowPageNumber: alwaysShowPageNumber ?? this.alwaysShowPageNumber,
@@ -81,6 +96,7 @@ class WaraqSettings {
       tajweedMushaf: tajweedMushaf ?? this.tajweedMushaf,
       tajweedAyahView: tajweedAyahView ?? this.tajweedAyahView,
       allowStretching: allowStretching ?? this.allowStretching,
+      autoSyncInterval: autoSyncInterval ?? this.autoSyncInterval,
     );
   }
 
@@ -127,6 +143,7 @@ class WaraqSettings {
         'tajweedMushaf': tajweedMushaf,
         'tajweedAyahView': tajweedAyahView,
         'allowStretching': allowStretching,
+        'autoSyncInterval': autoSyncInterval.name,
       };
 
   factory WaraqSettings.fromJson(Map<String, Object?> json) {
@@ -166,6 +183,10 @@ class WaraqSettings {
           fallback.tajweedAyahView,
       allowStretching: json['allowStretching'] as bool? ??
           fallback.allowStretching,
+      autoSyncInterval: AutoSyncInterval.values.firstWhere(
+        (value) => value.name == json['autoSyncInterval'],
+        orElse: () => fallback.autoSyncInterval,
+      ),
     );
   }
 

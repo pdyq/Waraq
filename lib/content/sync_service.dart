@@ -37,12 +37,13 @@ class SyncService {
     return DateTime.fromMillisecondsSinceEpoch(value);
   }
 
-  Future<SyncReport> update({bool force = false}) async {
+  Future<SyncReport> update({bool force = false, Duration? maxAge}) async {
     final now = DateTime.now();
     final previous = lastSync();
+    final age = maxAge ?? const Duration(days: 6);
     if (!force &&
         previous != null &&
-        now.difference(previous) < const Duration(days: 6)) {
+        now.difference(previous) < age) {
       return SyncReport(at: previous, skipped: true);
     }
     if (!client.isConfigured) {

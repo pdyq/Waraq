@@ -159,5 +159,11 @@
   "guideTabTajweed": "Tajweed",
   "allowStretching": "Allow stretching",
   "allowStretchingHint": "Capped at 1.3×. Fills landscape blank space, but may look unusual.",
-  "evening": "Evening"
+  "evening": "Evening",
+  "autoSync": "Automatic sync",
+  "autoSyncHint": "Refresh translations and tafsir in the background.",
+  "syncEveryDay": "1 day",
+  "syncEveryWeek": "1 week",
+  "syncEveryMonth": "1 month",
+  "syncNever": "Never"
 }

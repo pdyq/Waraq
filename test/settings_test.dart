@@ -19,6 +19,7 @@ void main() {
       expect(settings.tajweedMushaf, isTrue);
       expect(settings.tajweedAyahView, isTrue);
       expect(settings.allowStretching, isTrue);
+      expect(settings.autoSyncInterval, AutoSyncInterval.week);
     });
 
     test('unknown languages fall back to the english tafsir', () {
@@ -44,6 +45,7 @@ void main() {
         tajweedMushaf: false,
         tajweedAyahView: false,
         allowStretching: false,
+        autoSyncInterval: AutoSyncInterval.month,
       );
       final decoded = WaraqSettings.decode(original.encode());
       expect(decoded.alwaysShowPageNumber, isTrue);
@@ -59,6 +61,7 @@ void main() {
       expect(decoded.tajweedMushaf, isFalse);
       expect(decoded.tajweedAyahView, isFalse);
       expect(decoded.allowStretching, isFalse);
+      expect(decoded.autoSyncInterval, AutoSyncInterval.month);
     });
 
     test('round trips the evening theme', () {

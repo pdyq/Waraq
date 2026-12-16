@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../app/adaptive.dart';
+import '../app/adaptive_menu.dart';
 import '../app/app_icons.dart';
 import '../app/edition_select.dart';
 import '../app/glass.dart';
@@ -244,6 +245,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           header: _Header(l10n.contentUpdate),
           children: [
             CupertinoListTile(
+              leading: const _IconTile(AppIcons.schedule),
+              padding: _kRowPadding,
+              title: Text(l10n.autoSync),
+              subtitle: Text(l10n.autoSyncHint),
+              trailing: SizedBox(
+                width: 104,
+                child: AdaptiveMenuField<AutoSyncInterval>(
+                  value: settings.autoSyncInterval,
+                  items: AutoSyncInterval.values,
+                  labelOf: (value) => _syncIntervalLabel(l10n, value),
+                  onChanged: (value) => ref
+                      .read(settingsProvider.notifier)
+                      .setAutoSyncInterval(value),
+                ),
+              ),
+            ),
+            CupertinoListTile(
               leading: const _IconTile(AppIcons.refresh),
               padding: _kRowPadding,
               title: Text(l10n.contentUpdate),
@@ -466,6 +484,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ),
                 ),
               const SizedBox(height: 10),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(AppIcons.schedule),
+                title: Text(l10n.autoSync),
+                subtitle: Text(l10n.autoSyncHint),
+                trailing: SizedBox(
+                  width: 112,
+                  child: AdaptiveMenuField<AutoSyncInterval>(
+                    value: settings.autoSyncInterval,
+                    items: AutoSyncInterval.values,
+                    labelOf: (value) => _syncIntervalLabel(l10n, value),
+                    onChanged: (value) => ref
+                        .read(settingsProvider.notifier)
+                        .setAutoSyncInterval(value),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
               FilledButton.tonal(
                 onPressed: _syncing ? null : _sync,
                 child: _syncing
@@ -568,6 +604,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       padding: EdgeInsets.zero,
       child: child,
     );
+  }
+
+  String _syncIntervalLabel(AppLocalizations l10n, AutoSyncInterval value) {
+    return switch (value) {
+      AutoSyncInterval.day => l10n.syncEveryDay,
+      AutoSyncInterval.week => l10n.syncEveryWeek,
+      AutoSyncInterval.month => l10n.syncEveryMonth,
+      AutoSyncInterval.never => l10n.syncNever,
+    };
   }
 
   String _lastSyncLabel() {

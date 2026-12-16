@@ -173,6 +173,9 @@ class SettingsController extends StateNotifier<WaraqSettings> {
 
   void setAllowStretching(bool value) =>
       update((s) => s.copyWith(allowStretching: value));
+
+  void setAutoSyncInterval(AutoSyncInterval value) =>
+      update((s) => s.copyWith(autoSyncInterval: value));
 }
 
 @immutable
