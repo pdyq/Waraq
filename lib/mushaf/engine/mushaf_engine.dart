@@ -9,6 +9,7 @@ class MushafViewSpec {
     this.padBottom = 24,
     this.padSide = 16,
     this.fillHeight = true,
+    this.stretchWidth = false,
     this.paper = const Color(0xFFFFFDF7),
     this.ink = '#231F20',
   });
@@ -17,6 +18,10 @@ class MushafViewSpec {
   final double padBottom;
   final double padSide;
   final bool fillHeight;
+
+  /// When true, a height-limited page is stretched horizontally to fill 95%
+  /// of its slot (used for the landscape spread).
+  final bool stretchWidth;
   final Color paper;
   final String ink;
 
@@ -25,6 +30,7 @@ class MushafViewSpec {
     double? padBottom,
     double? padSide,
     bool? fillHeight,
+    bool? stretchWidth,
     Color? paper,
     String? ink,
   }) {
@@ -33,6 +39,7 @@ class MushafViewSpec {
       padBottom: padBottom ?? this.padBottom,
       padSide: padSide ?? this.padSide,
       fillHeight: fillHeight ?? this.fillHeight,
+      stretchWidth: stretchWidth ?? this.stretchWidth,
       paper: paper ?? this.paper,
       ink: ink ?? this.ink,
     );

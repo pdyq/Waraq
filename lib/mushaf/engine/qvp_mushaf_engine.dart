@@ -185,6 +185,8 @@ class _QvpPageHandle implements MushafPageHandle {
   List<AyahRef>? _ayahs;
   QvpViewController? _controller;
   bool _normalizeScheduled = false;
+  bool _stretchWidth = false;
+  final ValueNotifier<double> _stretchX = ValueNotifier<double>(1);
   double _padTop = 50;
   double _padBottom = 50;
 
@@ -247,6 +249,18 @@ class _QvpPageHandle implements MushafPageHandle {
     // Re-assert after any engine fit or relayout. The engine resets the view to
     // its own fit when the slot size or layout changes, without notifying, so a
     // one-shot "already normalized" flag would leave that page small.
+    var stretchX = 1.0;
+    if (_stretchWidth && ink.words.width > 0 && view.scale > 0) {
+      final renderedWidth = ink.words.width * view.scale;
+      final targetWidth = viewport.width * 0.95;
+      if (renderedWidth > 0) {
+        stretchX = (targetWidth / renderedWidth).clamp(1.0, 2.0);
+      }
+    }
+    if ((_stretchX.value - stretchX).abs() > 0.001) {
+      _stretchX.value = stretchX;
+    }
+
     final settled =
         (ctl.scale - view.scale).abs() < 0.001 &&
         (ctl.offsetX - view.offsetX).abs() < 0.5 &&
@@ -302,8 +316,9 @@ class _QvpPageHandle implements MushafPageHandle {
       builder: (context, constraints) {
         _padTop = spec.padTop;
         _padBottom = spec.padBottom;
+        _stretchWidth = spec.stretchWidth;
         _scheduleNormalize();
-        return GestureDetector(
+        final pageView = GestureDetector(
           behavior: HitTestBehavior.translucent,
           onLongPressStart: (details) {
             final hit = hitTest(details.localPosition);
@@ -338,6 +353,15 @@ class _QvpPageHandle implements MushafPageHandle {
             },
             onDecorationTap: (decoration, hit) => onTap?.call(),
             onEmptyTap: () => onTap?.call(),
+          ),
+        );
+        return ValueListenableBuilder<double>(
+          valueListenable: _stretchX,
+          child: pageView,
+          builder: (context, stretchX, child) => Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.diagonal3Values(stretchX, 1, 1),
+            child: child,
           ),
         );
       },
@@ -470,6 +494,7 @@ class _QvpPageHandle implements MushafPageHandle {
   void dispose() {
     _highlights.clear();
     _controller?.removeListener(_onViewChanged);
+    _stretchX.dispose();
     page.dispose();
   }
 
