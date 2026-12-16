@@ -22,7 +22,7 @@ class AboutScreen extends ConsumerWidget {
           Text('Waraq', style: theme.textTheme.headlineSmall),
           const SizedBox(height: 4),
           Text(
-            'Mushaf-first Quran reader · Version 0.1.0 beta',
+            'Mushaf-first Quran reader · Version 0.1.1 beta',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 24),

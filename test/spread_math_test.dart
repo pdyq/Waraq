@@ -69,8 +69,13 @@ void main() {
       expect(useSpreadFor(874, 402), isTrue);
     });
 
-    test('tablet portrait is a spread', () {
-      expect(useSpreadFor(834, 1112), isTrue);
+    test('tablet portrait is single page', () {
+      expect(useSpreadFor(834, 1112), isFalse);
+      expect(useSpreadFor(820, 1180), isFalse);
+    });
+
+    test('tablet landscape is a spread', () {
+      expect(useSpreadFor(1112, 834), isTrue);
     });
   });
 

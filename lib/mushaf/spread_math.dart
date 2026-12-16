@@ -33,7 +33,5 @@ int nextPageNumber(int page) => page >= kMadaniPageCount ? page : page + 1;
 
 int previousPageNumber(int page) => page <= 1 ? page : page - 1;
 
-/// A phone in portrait reads one page; landscape and tablet-width screens
-/// show the facing pair.
-bool useSpreadFor(double width, double height) =>
-    width > height || width >= 700;
+/// Portrait always reads one page; landscape shows the facing pair.
+bool useSpreadFor(double width, double height) => width > height;

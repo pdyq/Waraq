@@ -17,7 +17,7 @@ inside the ayah sheet for word-by-word. Landscape phones and tablets read as a t
 - Offline mushaf and search; content sync for Quran Foundation translations, tafsir and audio
 - Arabic and English UI, paper/sepia/night themes, system accent color on Android
 
-## Download (0.1.0 beta)
+## Download (0.1.1 beta)
 
 Beta builds are published on GitHub Releases:
 
