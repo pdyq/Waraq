@@ -153,5 +153,7 @@
   "syncEveryMonth": "شهر",
   "syncNever": "أبدًا",
   "share": "مشاركة",
-  "copied": "تم النسخ"
+  "copied": "تم النسخ",
+  "downloadFailed": "فشل التنزيل",
+  "downloading": "جارٍ التنزيل"
 }

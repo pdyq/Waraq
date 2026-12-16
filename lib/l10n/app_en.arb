@@ -167,5 +167,7 @@
   "syncEveryMonth": "1 month",
   "syncNever": "Never",
   "share": "Share",
-  "copied": "Copied"
+  "copied": "Copied",
+  "downloadFailed": "Download failed",
+  "downloading": "Downloading"
 }

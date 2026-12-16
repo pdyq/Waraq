@@ -7,6 +7,7 @@ import '../audio/audio_controller.dart';
 import '../audio/download_manager.dart';
 import '../audio/playback_range.dart';
 import '../core/refs.dart';
+import '../data/audio_resume.dart';
 import '../data/bookmarks.dart';
 import '../data/database.dart';
 import '../data/settings.dart';
@@ -269,11 +270,16 @@ final downloadManagerProvider = Provider<DownloadManager>((ref) {
   return manager;
 });
 
+final audioResumeRepositoryProvider = Provider<AudioResumeRepository>(
+  (ref) => AudioResumeRepository(ref.watch(dbProvider)),
+);
+
 final audioControllerProvider = Provider<AudioController>((ref) {
   final controller = AudioController(
     handler: ref.watch(audioHandlerProvider),
     client: ref.watch(qfClientProvider),
     downloads: ref.watch(downloadManagerProvider),
+    resumeRepository: ref.watch(audioResumeRepositoryProvider),
     reciterName: (id) {
       final list = ref.read(recitersProvider).valueOrNull ?? kFallbackReciters;
       for (final reciter in list) {

@@ -5,7 +5,7 @@ class WaraqDb {
 
   final Database db;
 
-  static const int schemaVersion = 5;
+  static const int schemaVersion = 6;
 
   static WaraqDb open(String path) {
     final db = sqlite3.open(path);
@@ -81,7 +81,16 @@ class WaraqDb {
           state TEXT NOT NULL DEFAULT 'queued',
           progress REAL NOT NULL DEFAULT 0,
           segments TEXT,
+          error TEXT,
           PRIMARY KEY (reciter, chapter)
+        );
+        CREATE TABLE IF NOT EXISTS audio_resume (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          reciter INTEGER NOT NULL,
+          chapter INTEGER NOT NULL,
+          position_ms INTEGER NOT NULL,
+          ayah INTEGER,
+          updated_at INTEGER NOT NULL
         );
         CREATE TABLE IF NOT EXISTS sync_state (
           resource TEXT PRIMARY KEY,
@@ -125,6 +134,9 @@ class WaraqDb {
       );
       if (!hasSegments) {
         db.execute('ALTER TABLE downloads ADD COLUMN segments TEXT;');
+      }
+      if (!downloadColumns.any((row) => row['name'] == 'error')) {
+        db.execute('ALTER TABLE downloads ADD COLUMN error TEXT;');
       }
       db.execute('''
         CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(

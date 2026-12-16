@@ -30,6 +30,7 @@ class DownloadRecord {
     required this.bytes,
     this.path,
     this.segments = const [],
+    this.error,
   });
 
   final int reciter;
@@ -39,6 +40,7 @@ class DownloadRecord {
   final int bytes;
   final String? path;
   final List<AudioSegment> segments;
+  final String? error;
 
   bool get isReady => state == DownloadState.complete;
 }
@@ -84,7 +86,7 @@ class DownloadManager {
 
   List<DownloadRecord> all() {
     final rows = db.db.select(
-      'SELECT reciter, chapter, state, progress, bytes, path, segments '
+      'SELECT reciter, chapter, state, progress, bytes, path, segments, error '
       'FROM downloads ORDER BY reciter, chapter',
     );
     return [
@@ -97,13 +99,14 @@ class DownloadManager {
           bytes: row['bytes'] as int,
           path: row['path'] as String?,
           segments: _parseSegments(row['segments'] as String?),
+          error: row['error'] as String?,
         ),
     ];
   }
 
   DownloadRecord? record(int reciter, int chapter) {
     final rows = db.db.select(
-      'SELECT reciter, chapter, state, progress, bytes, path, segments '
+      'SELECT reciter, chapter, state, progress, bytes, path, segments, error '
       'FROM downloads WHERE reciter = ? AND chapter = ?',
       [reciter, chapter],
     );
@@ -117,6 +120,7 @@ class DownloadManager {
       bytes: row['bytes'] as int,
       path: row['path'] as String?,
       segments: _parseSegments(row['segments'] as String?),
+      error: row['error'] as String?,
     );
   }
 
@@ -271,18 +275,45 @@ class DownloadManager {
       _notify();
     } on DioException catch (error) {
       final cancelled = CancelToken.isCancel(error);
+      final status = error.response?.statusCode;
+      final message = cancelled
+          ? null
+          : status != null
+              ? 'HTTP $status'
+              : (error.message?.trim().isNotEmpty ?? false)
+                  ? error.message!.trim()
+                  : error.type.name;
       _upsert(
         reciter,
         chapter,
         cancelled ? DownloadState.paused : DownloadState.failed,
+        cancelled ? 0 : 0,
+        await file.exists() ? await file.length() : 0,
+        path,
+        error: message,
+      );
+      _notify();
+    } on FileSystemException catch (error) {
+      _upsert(
+        reciter,
+        chapter,
+        DownloadState.failed,
         0,
         await file.exists() ? await file.length() : 0,
         path,
+        error: error.message,
       );
       _notify();
-    } on FileSystemException {
-      _upsert(reciter, chapter, DownloadState.failed, 0,
-          await file.exists() ? await file.length() : 0, path);
+    } on Object catch (error) {
+      _upsert(
+        reciter,
+        chapter,
+        DownloadState.failed,
+        0,
+        await file.exists() ? await file.length() : 0,
+        path,
+        error: error.toString(),
+      );
       _notify();
     } finally {
       _cancel.remove(key);
@@ -297,13 +328,16 @@ class DownloadManager {
     int bytes,
     String? path, {
     List<AudioSegment>? segments,
+    String? error,
   }) {
     db.db.execute(
       'INSERT INTO downloads(reciter, chapter, path, bytes, state, progress, '
-      'segments) VALUES(?, ?, ?, ?, ?, ?, ?) ON CONFLICT(reciter, chapter) '
-      'DO UPDATE SET path = excluded.path, bytes = excluded.bytes, '
-      'state = excluded.state, progress = excluded.progress, '
-      'segments = COALESCE(excluded.segments, downloads.segments)',
+      'segments, error) VALUES(?, ?, ?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(reciter, chapter) DO UPDATE SET path = excluded.path, '
+      'bytes = excluded.bytes, state = excluded.state, '
+      'progress = excluded.progress, '
+      'segments = COALESCE(excluded.segments, downloads.segments), '
+      'error = excluded.error',
       [
         reciter,
         chapter,
@@ -312,6 +346,7 @@ class DownloadManager {
         state.name,
         progress,
         segments == null ? null : _encodeSegments(segments),
+        error,
       ],
     );
   }

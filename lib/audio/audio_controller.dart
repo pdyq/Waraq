@@ -7,6 +7,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../content/models.dart';
 import '../content/qf_client.dart';
+import '../data/audio_resume.dart';
 import '../core/quran_meta.dart';
 import 'download_manager.dart';
 import 'playback_range.dart';
@@ -158,12 +159,27 @@ class AudioController {
     required this.client,
     required this.downloads,
     String Function(int reciter)? reciterName,
-  }) : _reciterName = reciterName {
+    AudioResumeRepository? resumeRepository,
+  })  : _reciterName = reciterName,
+        _resumeRepository = resumeRepository {
+    final saved = _resumeRepository?.load();
+    if (saved != null) {
+      _snapshot = PlaybackSnapshot(
+        chapter: saved.chapter,
+        reciter: saved.reciter,
+        position: Duration(milliseconds: saved.positionMs),
+        cursor: saved.ayah == null ? null : AudioCursor(ayah: saved.ayah!),
+      );
+      _needsResumeLoad = true;
+      _lastSavedResumeMs = saved.positionMs;
+    }
     handler.onSkipNext = () => step(1);
     handler.onSkipPrevious = () => step(-1);
     handler.onStop = clear;
     _positionSub = handler.player.positionStream.listen(_onPosition);
     handler.player.playerStateStream.listen((state) {
+      if (_wasPlaying && !state.playing) _saveResume();
+      _wasPlaying = state.playing;
       _emit(
         _snapshot.copyWith(
           playing: state.playing,
@@ -186,6 +202,10 @@ class AudioController {
   final QfClient client;
   final DownloadManager downloads;
   final String Function(int reciter)? _reciterName;
+  final AudioResumeRepository? _resumeRepository;
+  bool _needsResumeLoad = false;
+  bool _wasPlaying = false;
+  int _lastSavedResumeMs = 0;
 
   PlaybackSnapshot _snapshot = const PlaybackSnapshot();
   final StreamController<PlaybackSnapshot> _states =
@@ -223,10 +243,12 @@ class AudioController {
     int chapter, {
     required int reciter,
     int? startAyah,
+    Duration? startPosition,
     PlaybackRange? range,
     bool autoplay = true,
   }) async {
     unawaited(_ensureNotificationPermission());
+    final resumeCursor = startPosition != null ? _snapshot.cursor : null;
     final seq = ++_loadSeq;
     _loading = true;
     _range = range;
@@ -271,42 +293,80 @@ class AudioController {
       );
       handler.publishState();
 
-      final startMs = startAyah == null
-          ? 0
-          : _timeline.segmentStartFor(startAyah);
-      final startPosition = Duration(milliseconds: startMs);
+      var startMs = startPosition != null
+          ? startPosition.inMilliseconds.clamp(0, 1 << 40)
+          : startAyah == null
+              ? 0
+              : _timeline.segmentStartFor(startAyah);
+      final durationMs = audio.duration?.inMilliseconds ?? 0;
+      if (durationMs > 0 && startMs >= durationMs) startMs = 0;
+      final position = Duration(milliseconds: startMs);
       if (startMs > 0) {
-        await handler.player.seek(startPosition);
+        await handler.player.seek(position);
         if (seq != _loadSeq) return;
       }
+      _needsResumeLoad = false;
+      final hasStart = startAyah != null || startPosition != null;
       _emit(_snapshot.copyWith(
         chapter: chapter,
         reciter: reciter,
         buffering: false,
-        position: startPosition,
+        position: position,
         duration: audio.duration ?? Duration.zero,
         clearError: true,
-        cursor: startAyah == null ? null : _timeline.at(startPosition),
-        clearCursor: startAyah == null,
+        cursor: hasStart
+            ? (_timeline.at(position) ?? resumeCursor)
+            : null,
+        clearCursor: !hasStart,
         range: range,
         clearRange: range == null,
       ));
       _loading = false;
+      _saveResume();
       if (autoplay) unawaited(handler.player.play());
     } on ContentUnavailable catch (error) {
       if (seq != _loadSeq) return;
       await _fail(error.message);
     } on Object catch (error) {
       if (seq != _loadSeq) return;
-      await _fail(error.toString());
+      await _fail(_friendlyError(error));
     } finally {
       if (seq == _loadSeq) _loading = false;
     }
   }
 
+  String _friendlyError(Object error) {
+    final text = error.toString();
+    final cleaned = text.replaceFirst(
+      RegExp(r'^[A-Za-z][A-Za-z0-9_]*Exception:?\s*'),
+      '',
+    );
+    return cleaned.isEmpty ? text : cleaned;
+  }
+
+  void _saveResume() {
+    final repository = _resumeRepository;
+    final chapter = _snapshot.chapter;
+    final reciter = _snapshot.reciter;
+    if (repository == null ||
+        chapter == null ||
+        reciter == null ||
+        _needsResumeLoad) {
+      return;
+    }
+    repository.save(
+      reciter,
+      chapter,
+      _snapshot.position.inMilliseconds,
+      ayah: _snapshot.cursor?.ayah,
+    );
+    _lastSavedResumeMs = _snapshot.position.inMilliseconds;
+  }
+
   Future<void> _fail(String message) async {
     _loading = false;
     _seeking = false;
+    _needsResumeLoad = false;
     _range = null;
     _rangeEndMs = null;
     _handlingEnd = false;
@@ -328,7 +388,20 @@ class AudioController {
   Future<void> toggle() async {
     if (handler.player.playing) {
       await handler.player.pause();
+      _saveResume();
       return;
+    }
+    if (_needsResumeLoad) {
+      final chapter = _snapshot.chapter;
+      final reciter = _snapshot.reciter;
+      if (chapter != null && reciter != null) {
+        await playChapter(
+          chapter,
+          reciter: reciter,
+          startPosition: _snapshot.position,
+        );
+        return;
+      }
     }
     final range = _range;
     if (_rangeCompleted && range != null) {
@@ -351,6 +424,19 @@ class AudioController {
   }
 
   Future<void> seekToAyah(int ayah) async {
+    if (_needsResumeLoad) {
+      final chapter = _snapshot.chapter;
+      final reciter = _snapshot.reciter;
+      if (chapter != null && reciter != null) {
+        await playChapter(
+          chapter,
+          reciter: reciter,
+          startAyah: ayah,
+          autoplay: _snapshot.playing,
+        );
+      }
+      return;
+    }
     if (_timeline.isEmpty) return;
     _rangeCompleted = false;
     final position =
@@ -368,6 +454,19 @@ class AudioController {
   }
 
   Future<void> seekTo(Duration position) async {
+    if (_needsResumeLoad) {
+      final chapter = _snapshot.chapter;
+      final reciter = _snapshot.reciter;
+      if (chapter != null && reciter != null) {
+        await playChapter(
+          chapter,
+          reciter: reciter,
+          startPosition: position,
+          autoplay: _snapshot.playing,
+        );
+      }
+      return;
+    }
     _rangeCompleted = false;
     _seeking = true;
     try {
@@ -431,6 +530,9 @@ class AudioController {
     _loadSeq++;
     _loading = false;
     _seeking = false;
+    _needsResumeLoad = false;
+    _resumeRepository?.clear();
+    _lastSavedResumeMs = 0;
     _range = null;
     _rangeEndMs = null;
     _handlingEnd = false;
@@ -466,6 +568,9 @@ class AudioController {
       position: position,
       cursor: cursor ?? _snapshot.cursor,
     ));
+    if ((position.inMilliseconds - _lastSavedResumeMs).abs() >= 5000) {
+      _saveResume();
+    }
   }
 
   /// The range's final ayah finished: loop back when repeating, else pause.
@@ -570,6 +675,7 @@ class AudioController {
   }
 
   Future<void> dispose() async {
+    _saveResume();
     await _positionSub?.cancel();
     await _processingSub?.cancel();
     await _states.close();

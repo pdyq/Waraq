@@ -114,6 +114,11 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.message)),
       );
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
     }
   }
 
@@ -198,27 +203,85 @@ class _SurahTile extends StatelessWidget {
         ),
       ),
       title: Text(surah.latin),
-      subtitle: Row(
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            surah.arabic,
-            textDirection: TextDirection.rtl,
-            style: TextStyle(
-              fontFamily: kArabicFontFamily,
-              fontSize: 16,
-              color: scheme.onSurface,
-            ),
+          Row(
+            children: [
+              Text(
+                surah.arabic,
+                textDirection: TextDirection.rtl,
+                style: TextStyle(
+                  fontFamily: kArabicFontFamily,
+                  fontSize: 16,
+                  color: scheme.onSurface,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${surah.ayahs} ${l10n.ayah.toLowerCase()}',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 8),
-          Text(
-            '${surah.ayahs} ${l10n.ayah.toLowerCase()}',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
+          if (current != null &&
+              (current.state == DownloadState.downloading ||
+                  current.state == DownloadState.queued))
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: LinearProgressIndicator(
+                        value: current.state == DownloadState.queued
+                            ? null
+                            : current.progress,
+                        minHeight: 3,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    current.state == DownloadState.queued
+                        ? l10n.downloading
+                        : '${(current.progress * 100).round()}% · '
+                            '${_bytesLabel(current.bytes)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+          if (current != null &&
+              current.state == DownloadState.failed &&
+              current.error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Text(
+                '${l10n.downloadFailed}: ${current.error}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.error,
+                  fontSize: 11.5,
+                ),
+              ),
+            ),
         ],
       ),
       trailing: trailing,
     );
+  }
+
+  static String _bytesLabel(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 }

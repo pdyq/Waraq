@@ -114,12 +114,26 @@ class _PlayerSheetState extends ConsumerState<PlayerSheet> {
             if (state.error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  '${l10n.playbackError}: ${state.error}',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
-                  ),
+                child: Column(
+                  children: [
+                    Text(
+                      '${l10n.playbackError}: ${state.error}',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.error,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        controller.playChapter(
+                          widget.chapter,
+                          reciter: state.reciter ?? settings.reciter,
+                          startAyah: widget.initialAyah,
+                        );
+                      },
+                      child: Text(l10n.retry),
+                    ),
+                  ],
                 ),
               ),
             const SizedBox(height: 8),
