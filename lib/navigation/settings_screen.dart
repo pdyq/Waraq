@@ -176,7 +176,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               leading: const _IconTile(AppIcons.stretch),
               padding: _kRowPadding,
               title: Text(l10n.allowStretching),
-              subtitle: Text(l10n.allowStretchingHint),
+              subtitle: Text(
+                l10n.allowStretchingHint,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
               trailing: AdaptiveSwitch(
                 value: settings.allowStretching,
                 onChanged: (value) => ref
@@ -249,7 +253,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               leading: const _IconTile(AppIcons.schedule),
               padding: _kRowPadding,
               title: Text(l10n.autoSync),
-              subtitle: Text(l10n.autoSyncHint),
+              subtitle: Text(
+                l10n.autoSyncHint,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
               trailing: SizedBox(
                 width: 104,
                 child: AdaptiveMenuField<AutoSyncInterval>(
@@ -489,7 +497,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(AppIcons.schedule),
                 title: Text(l10n.autoSync),
-                subtitle: Text(l10n.autoSyncHint),
+                subtitle: Text(
+                  l10n.autoSyncHint,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 trailing: SizedBox(
                   width: 112,
                   child: AdaptiveMenuField<AutoSyncInterval>(
@@ -775,26 +787,32 @@ class _CupertinoEditionTile extends ConsumerWidget {
     final Edition? current =
         list.isEmpty ? null : (editionById(list, value) ?? list.first);
 
+    final subtitle = editions.isLoading
+        ? null
+        : editions.hasError && list.isEmpty
+            ? l10n.contentNeedsConnection
+            : current == null
+                ? '—'
+                : '${current.name} · ${languageLabel(current.language)}';
     return CupertinoListTile(
       leading: _IconTile(icon),
       padding: _kRowPadding,
       title: Text(title),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (editions.isLoading)
-            const CupertinoActivityIndicator(radius: 7)
-          else
-            Text(
-              editions.hasError && list.isEmpty
-                  ? l10n.contentNeedsConnection
-                  : current == null
-                      ? '—'
-                      : '${current.name} · ${languageLabel(current.language)}',
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (editions.isLoading)
+            const CupertinoActivityIndicator(radius: 7),
           const SizedBox(width: 6),
           const Icon(AppIcons.chevronForward, size: 16),
         ],
@@ -858,24 +876,30 @@ class _CupertinoReciterTile extends ConsumerWidget {
     }
     final currentId = current?.id;
 
+    final subtitle = reciters.isLoading
+        ? null
+        : reciters.hasError && list.isEmpty
+            ? l10n.contentNeedsConnection
+            : current?.name ?? '—';
     return CupertinoListTile(
       leading: _IconTile(icon),
       padding: _kRowPadding,
       title: Text(l10n.reciter),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (reciters.isLoading)
-            const CupertinoActivityIndicator(radius: 7)
-          else
-            Text(
-              reciters.hasError && list.isEmpty
-                  ? l10n.contentNeedsConnection
-                  : current?.name ?? '—',
+      subtitle: subtitle == null
+          ? null
+          : Text(
+              subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (reciters.isLoading)
+            const CupertinoActivityIndicator(radius: 7),
           const SizedBox(width: 6),
           const Icon(AppIcons.chevronForward, size: 16),
         ],

@@ -147,7 +147,7 @@
   "allowStretchingHint": "بحد أقصى 1.3×. يملأ الفراغات في الوضع الأفقي، لكن قد يبدو غير معتاد.",
   "evening": "المساء",
   "autoSync": "المزامنة التلقائية",
-  "autoSyncHint": "تحديث الترجمات والتفسير في الخلفية.",
+  "autoSyncHint": "تحديث الترجمات والتفسير.",
   "syncEveryDay": "يوم",
   "syncEveryWeek": "أسبوع",
   "syncEveryMonth": "شهر",

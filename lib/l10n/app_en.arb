@@ -161,7 +161,7 @@
   "allowStretchingHint": "Capped at 1.3×. Fills landscape blank space, but may look unusual.",
   "evening": "Evening",
   "autoSync": "Automatic sync",
-  "autoSyncHint": "Refresh translations and tafsir in the background.",
+  "autoSyncHint": "Refresh translations and tafsir.",
   "syncEveryDay": "1 day",
   "syncEveryWeek": "1 week",
   "syncEveryMonth": "1 month",
