@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
-enum PaperTheme { paper, sepia, night }
+enum PaperTheme { paper, sepia, evening, night }
 
 @immutable
 class WaraqSettings {

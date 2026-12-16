@@ -60,9 +60,10 @@ class _WaraqAppState extends ConsumerState<WaraqApp>
     // The mushaf paper theme drives the whole app's brightness. We don't follow
     // the system light/dark setting: paper and sepia read as light, night reads
     // as dark.
-    final brightness = settings.theme == PaperTheme.night
-        ? Brightness.dark
-        : Brightness.light;
+    final brightness =
+        settings.theme == PaperTheme.night || settings.theme == PaperTheme.evening
+            ? Brightness.dark
+            : Brightness.light;
     final accent = useCupertino
         ? null
         : (ref.watch(systemAccentProvider) ?? kAndroidAccentFallback);

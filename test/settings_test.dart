@@ -61,6 +61,11 @@ void main() {
       expect(decoded.allowStretching, isFalse);
     });
 
+    test('round trips the evening theme', () {
+      const original = WaraqSettings(theme: PaperTheme.evening);
+      expect(WaraqSettings.decode(original.encode()).theme, PaperTheme.evening);
+    });
+
     test('bad input falls back to defaults', () {
       expect(WaraqSettings.decode('not json').translationEdition, 20);
       expect(

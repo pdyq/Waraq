@@ -509,26 +509,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   }
 
   Widget _themeControl(AppLocalizations l10n, WaraqSettings settings) {
-    return _glassSegment(
-      AdaptiveSegmented<PaperTheme>(
-        value: settings.theme,
-        transparentBackground: true,
-        onChanged: (theme) =>
-            ref.read(settingsProvider.notifier).setTheme(theme),
-        children: {
-          PaperTheme.paper: _Segment(
-            label: l10n.paper,
-            color: const Color(0xFFFFFDF7),
-          ),
-          PaperTheme.sepia: _Segment(
-            label: l10n.sepia,
-            color: const Color(0xFFF4ECD8),
-          ),
-          PaperTheme.night: _Segment(
-            label: l10n.night,
-            color: const Color(0xFF121212),
-          ),
-        },
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: _glassSegment(
+        AdaptiveSegmented<PaperTheme>(
+          value: settings.theme,
+          transparentBackground: true,
+          childPadding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+          onChanged: (theme) =>
+              ref.read(settingsProvider.notifier).setTheme(theme),
+          children: {
+            PaperTheme.paper: _Segment(
+              label: l10n.paper,
+              color: const Color(0xFFFFFDF7),
+            ),
+            PaperTheme.sepia: _Segment(
+              label: l10n.sepia,
+              color: const Color(0xFFF4ECD8),
+            ),
+            PaperTheme.evening: _Segment(
+              label: l10n.evening,
+              color: const Color(0xFF211A12),
+            ),
+            PaperTheme.night: _Segment(
+              label: l10n.night,
+              color: const Color(0xFF000000),
+            ),
+          },
+        ),
       ),
     );
   }

@@ -41,11 +41,17 @@ MushafPalette paletteFor(PaperTheme theme) {
         ink: '#3B2F22',
         chromeSurface: Color(0xE63B2F22),
       );
+    case PaperTheme.evening:
+      return const MushafPalette(
+        paper: Color(0xFF211A12),
+        ink: '#EADFC8',
+        chromeSurface: Color(0xE62E2419),
+      );
     case PaperTheme.night:
       return const MushafPalette(
-        paper: Color(0xFF121212),
-        ink: '#E8E6E1',
-        chromeSurface: Color(0xE62A2A2C),
+        paper: Color(0xFF000000),
+        ink: '#ECE9E1',
+        chromeSurface: Color(0xE61C1C1E),
       );
   }
 }
@@ -72,11 +78,16 @@ ColorScheme _paperScheme(
       surfaceAlt = const Color(0xFFEADFC6);
       label = const Color(0xFF3B2F22);
       secondary = const Color(0xB33B2F22);
+    case PaperTheme.evening:
+      surface = const Color(0xFF261E15);
+      surfaceAlt = const Color(0xFF352A1E);
+      label = const Color(0xFFEADFC8);
+      secondary = const Color(0xB3EADFC8);
     case PaperTheme.night:
-      surface = const Color(0xFF1C1C1E);
-      surfaceAlt = const Color(0xFF2C2C2E);
-      label = const Color(0xFFE8E6E1);
-      secondary = const Color(0xB3E8E6E1);
+      surface = const Color(0xFF000000);
+      surfaceAlt = const Color(0xFF1A1A1A);
+      label = const Color(0xFFF2F0EA);
+      secondary = const Color(0xB3F2F0EA);
     case PaperTheme.paper:
     case null:
       surface = dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFDF7);
@@ -124,8 +135,10 @@ Color paperCanvas(PaperTheme? paper, Brightness brightness) {
   switch (paper) {
     case PaperTheme.sepia:
       return const Color(0xFFF0E6D1);
+    case PaperTheme.evening:
+      return const Color(0xFF17110C);
     case PaperTheme.night:
-      return const Color(0xFF0B0B0C);
+      return const Color(0xFF000000);
     case PaperTheme.paper:
     case null:
       return dark ? const Color(0xFF000000) : const Color(0xFFF5F2EA);

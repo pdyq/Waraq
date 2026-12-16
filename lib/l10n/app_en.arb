@@ -43,9 +43,9 @@
   "reciter": "Reciter",
   "speed": "Speed",
   "theme": "Theme",
-  "paper": "Paper",
-  "sepia": "Sepia",
-  "night": "Night",
+  "paper": "Daylight",
+  "sepia": "Sunset",
+  "night": "Midnight",
   "alwaysShowPageNumber": "Always show page number",
   "sources": "Sources and credits",
   "contentUpdate": "Update content",
@@ -158,5 +158,6 @@
   "tajweedAyahView": "Ayah Sheet",
   "guideTabTajweed": "Tajweed",
   "allowStretching": "Allow stretching",
-  "allowStretchingHint": "Capped at 1.3×. Fills landscape blank space, but may look unusual."
+  "allowStretchingHint": "Capped at 1.3×. Fills landscape blank space, but may look unusual.",
+  "evening": "Evening"
 }
