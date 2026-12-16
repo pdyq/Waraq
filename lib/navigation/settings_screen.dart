@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import '../app/adaptive.dart';
 import '../app/adaptive_menu.dart';
 import '../app/app_icons.dart';
+import '../app/theme_glyph.dart';
 import '../app/edition_select.dart';
 import '../app/glass.dart';
 import '../app/providers.dart';
@@ -574,19 +575,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           children: {
             PaperTheme.paper: _Segment(
               label: l10n.paper,
-              color: const Color(0xFFFFFDF7),
+              glyph: ThemeGlyph.sun,
             ),
             PaperTheme.sepia: _Segment(
               label: l10n.sepia,
-              color: const Color(0xFFF4ECD8),
+              glyph: ThemeGlyph.sunset,
             ),
             PaperTheme.evening: _Segment(
               label: l10n.evening,
-              color: const Color(0xFF211A12),
+              glyph: ThemeGlyph.moonHorizon,
             ),
             PaperTheme.night: _Segment(
               label: l10n.night,
-              color: const Color(0xFF000000),
+              glyph: ThemeGlyph.moon,
             ),
           },
         ),
@@ -1198,28 +1199,18 @@ class _Section extends StatelessWidget {
 }
 
 class _Segment extends StatelessWidget {
-  const _Segment({required this.label, required this.color});
+  const _Segment({required this.label, required this.glyph});
 
   final String label;
-  final Color color;
+  final ThemeGlyph glyph;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outline,
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
+        ThemeGlyphIcon(glyph: glyph, size: 18),
+        const SizedBox(width: 5),
         Text(label),
       ],
     );
