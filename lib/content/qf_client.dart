@@ -7,9 +7,14 @@ const String kWaraqApiBase = String.fromEnvironment(
   defaultValue: 'https://waraq-qf.pdyq.fyi',
 );
 
+/// Backup host for networks that block the custom domain.
+const String kWaraqFallbackApiBase = 'https://waraq-qf.pdyq-waraq.workers.dev';
+
 class QfClient {
-  QfClient({String? baseUrl, Dio? dio})
+  QfClient({String? baseUrl, String? fallbackBaseUrl, Dio? dio})
       : _baseUrl = (baseUrl ?? kWaraqApiBase).replaceAll(RegExp(r'/+$'), ''),
+        _fallbackBaseUrl = (fallbackBaseUrl ?? kWaraqFallbackApiBase)
+            .replaceAll(RegExp(r'/+$'), ''),
         _dio = dio ??
             Dio(
               BaseOptions(
@@ -20,7 +25,14 @@ class QfClient {
             );
 
   final String _baseUrl;
+  final String _fallbackBaseUrl;
   final Dio _dio;
+
+  List<String> get _bases => [
+        if (_baseUrl.isNotEmpty) _baseUrl,
+        if (_fallbackBaseUrl.isNotEmpty && _fallbackBaseUrl != _baseUrl)
+          _fallbackBaseUrl,
+      ];
 
   Dio get dio => _dio;
 
@@ -31,18 +43,21 @@ class QfClient {
   /// Quick connectivity probe for the content service.
   Future<bool> ping() async {
     if (!isConfigured) return false;
-    try {
-      final response = await _dio.get<Object?>(
-        '$_baseUrl/health',
-        options: Options(
-          sendTimeout: const Duration(seconds: 4),
-          receiveTimeout: const Duration(seconds: 4),
-        ),
-      );
-      return response.statusCode == 200;
-    } on Object {
-      return false;
+    for (final base in _bases) {
+      try {
+        final response = await _dio.get<Object?>(
+          '$base/health',
+          options: Options(
+            sendTimeout: const Duration(seconds: 4),
+            receiveTimeout: const Duration(seconds: 4),
+          ),
+        );
+        if (response.statusCode == 200) return true;
+      } on Object {
+        // Try the next host.
+      }
     }
+    return false;
   }
 
   Future<AyahContent> ayah(
@@ -192,27 +207,45 @@ class QfClient {
         'The Waraq content service is not configured for this build.',
       );
     }
-    try {
-      final response = await _dio.get<Object?>(
-        '$_baseUrl/qf/$path',
-        queryParameters: query,
-      );
-      final data = response.data;
-      final map = _asMap(data);
-      if (map == null) {
-        throw const ContentUnavailable('Unexpected response from content service');
+    final bases = _bases;
+    Object? lastError;
+    for (var i = 0; i < bases.length; i++) {
+      final hasFallback = i < bases.length - 1;
+      try {
+        final response = await _dio.get<Object?>(
+          '${bases[i]}/qf/$path',
+          queryParameters: query,
+        );
+        final map = _asMap(response.data);
+        if (map == null) {
+          lastError = const ContentUnavailable(
+            'Unexpected response from content service',
+          );
+          if (hasFallback) continue;
+          throw lastError;
+        }
+        return map;
+      } on DioException catch (error) {
+        final status = error.response?.statusCode;
+        final body = _asMap(error.response?.data);
+        final type = body?['type']?.toString();
+        final message = body?['message']?.toString();
+        final failure = ContentUnavailable(
+          'Content service error${status != null ? ' ($status)' : ''}'
+          '${type != null ? ': $type' : ''}${message != null ? ' - $message' : ''}',
+        );
+        final blockedOrNetwork = error.response == null ||
+            body == null ||
+            (status != null && status >= 500);
+        if (hasFallback && blockedOrNetwork) {
+          lastError = failure;
+          continue;
+        }
+        throw failure;
       }
-      return map;
-    } on DioException catch (error) {
-      final status = error.response?.statusCode;
-      final body = _asMap(error.response?.data);
-      final type = body?['type']?.toString();
-      final message = body?['message']?.toString();
-      throw ContentUnavailable(
-        'Content service error${status != null ? ' ($status)' : ''}'
-        '${type != null ? ': $type' : ''}${message != null ? ' - $message' : ''}',
-      );
     }
+    throw lastError ??
+        const ContentUnavailable('Content service unreachable');
   }
 
   List<Edition> _parseEditions(Object? raw) {
