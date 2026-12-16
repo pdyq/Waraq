@@ -209,8 +209,13 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                     ? pagesForSpreadIndex(reader.spreadIndex)
                     : [reader.page];
                 final bars = _barExtents ?? estimateChromeBarExtents(context);
-                final padTop = bars.top + _chromeClearance;
-                final padBottom = bars.bottom + _chromeClearance;
+                // With the chrome hidden the page can use the whole safe area:
+                // this is what lets a landscape spread grow until its width
+                // (or height) hits the 95% fit instead of wasting the bar bands.
+                final padTop = (reader.chromeVisible ? bars.top : 0) +
+                    _chromeClearance;
+                final padBottom = (reader.chromeVisible ? bars.bottom : 0) +
+                    _chromeClearance;
                 return Stack(
                   fit: StackFit.expand,
                   clipBehavior: Clip.none,
