@@ -2,6 +2,8 @@
 
 A mushaf-first Quran reader for Android and iOS, built with Flutter.
 
+Website: [waraq.pdyq.fyi](https://waraq.pdyq.fyi) · Site source: [pdyq/waraq-site](https://github.com/pdyq/waraq-site)
+
 Waraq opens straight onto the KFGQPC Madani mushaf — no chrome, just the page. Tap once to
 bring the controls back; long-press an ayah for translation, tafsir and grammar; double-tap
 inside the ayah sheet for word-by-word. Landscape phones and tablets read as a two-page spread.
@@ -17,7 +19,7 @@ inside the ayah sheet for word-by-word. Landscape phones and tablets read as a t
 - Offline mushaf and search; content sync for Quran Foundation translations, tafsir and audio
 - Arabic and English UI, paper/sepia/night themes, system accent color on Android
 
-## Download (0.1.1 beta)
+## Download (0.2.0 beta)
 
 Beta builds are published on GitHub Releases:
 
