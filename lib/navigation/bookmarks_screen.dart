@@ -6,7 +6,6 @@ import '../app/app_icons.dart';
 import '../app/labels.dart';
 import '../app/providers.dart';
 import '../app/theme.dart';
-import '../content/content_repository.dart';
 import '../core/refs.dart';
 import '../data/bookmarks.dart';
 import '../data/highlights.dart';
@@ -155,32 +154,12 @@ class _BookmarksTab extends ConsumerWidget {
                   index: index,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 3),
-                    child: Material(
-                      color: scheme.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(14),
-                      child: ListTile(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        isThreeLine: true,
-                        title: Text(
-                          surahDisplayName(context, bookmark.surah),
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('${bookmark.surah}:${bookmark.ayah}'),
-                            const SizedBox(height: 2),
-                            Text('${l10n.page} ${bookmark.page}'),
-                          ],
-                        ),
-                        trailing: SizedBox(
-                          width: _previewWidth(context),
-                          child: _ArabicFade(text: arabic),
-                        ),
-                        onTap: () => _open(context, ref, bookmark),
-                      ),
+                    child: _EntryRow(
+                      title: surahDisplayName(context, bookmark.surah),
+                      reference: '${bookmark.surah}:${bookmark.ayah}',
+                      pageLabel: '${l10n.page} ${bookmark.page}',
+                      preview: arabic,
+                      onTap: () => _open(context, ref, bookmark),
                     ),
                   ),
                 ),
@@ -205,31 +184,6 @@ class _HighlightsTab extends ConsumerWidget {
         .selectAyah(AyahRef(highlight.surah, highlight.ayah));
     ref.read(jumpRequestProvider.notifier).state = JumpRequest(highlight.page);
     Navigator.of(context).pop();
-  }
-
-  String _snippet(
-    ContentRepository repository,
-    HighlightSpan highlight,
-  ) {
-    final startText = repository.ayahText(highlight.ayahKey);
-    if (startText.trim().isEmpty) return '';
-    final startWords = startText.trim().split(RegExp(r'\s+'));
-    if (!highlight.spansAyahs) {
-      final start = (highlight.startWord - 1).clamp(0, startWords.length);
-      final end = highlight.endWord.clamp(0, startWords.length);
-      if (start >= end) return startText;
-      return startWords.sublist(start, end).join(' ');
-    }
-    final endText = repository.ayahText(highlight.endAyahKey);
-    if (endText.trim().isEmpty) return startText;
-    final endWords = endText.trim().split(RegExp(r'\s+'));
-    final first = startWords
-        .sublist((highlight.startWord - 1).clamp(0, startWords.length))
-        .join(' ');
-    final last = endWords
-        .sublist(0, highlight.endWord.clamp(0, endWords.length))
-        .join(' ');
-    return '$first $last'.trim();
   }
 
   @override
@@ -278,8 +232,9 @@ class _HighlightsTab extends ConsumerWidget {
       itemCount: highlights.length,
       itemBuilder: (context, index) {
         final highlight = highlights[index];
+        // Always preview the ayah itself, so single-word and multi-word
+        // highlights read in context just like bookmarks.
         final ayahText = repository.ayahText(highlight.ayahKey);
-        final snippet = _snippet(repository, highlight);
         return Dismissible(
           key: ValueKey('highlight-${highlight.id}'),
           direction: swipeLeft,
@@ -309,52 +264,112 @@ class _HighlightsTab extends ConsumerWidget {
           onDismissed: (_) => controller.remove(highlight.id),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Material(
-              color: scheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(14),
-              child: ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+            child: _EntryRow(
+              leadingBar: Container(
+                width: 6,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: highlightSwatchColor(highlight.color),
+                  borderRadius: BorderRadius.circular(3),
                 ),
-                isThreeLine: true,
-                leading: Container(
-                  width: 6,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: highlightSwatchColor(highlight.color),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
-                title: Text(
-                  surahDisplayName(context, highlight.surah),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      highlight.spansAyahs
-                          ? '${highlight.surah}:${highlight.ayah}–${highlight.endAyah}'
-                          : '${highlight.surah}:${highlight.ayah}',
-                    ),
-                    const SizedBox(height: 2),
-                    Text('${l10n.page} ${highlight.page}'),
-                  ],
-                ),
-                trailing: SizedBox(
-                  width: _previewWidth(context),
-                  child: _ArabicFade(
-                    text: snippet.isEmpty ? ayahText : snippet,
-                  ),
-                ),
-                onTap: () => _open(context, ref, highlight),
               ),
+              title: surahDisplayName(context, highlight.surah),
+              reference: '${highlight.surah}:${highlight.ayah}',
+              pageLabel: '${l10n.page} ${highlight.page}',
+              preview: ayahText,
+              onTap: () => _open(context, ref, highlight),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// Shared bookmark/highlight row: colour bar (highlights only), the three-line
+/// reference block on the left, and the Arabic ayah preview on the right.
+/// The left block gets the larger share so surah names and references are never
+/// truncated to make room for the preview.
+class _EntryRow extends StatelessWidget {
+  const _EntryRow({
+    required this.title,
+    required this.reference,
+    required this.pageLabel,
+    required this.preview,
+    required this.onTap,
+    this.leadingBar,
+  });
+
+  final Widget? leadingBar;
+  final String title;
+  final String reference;
+  final String pageLabel;
+  final String preview;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Row(
+            children: [
+              if (leadingBar != null) ...[
+                leadingBar!,
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                flex: 5,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      title,
+                      softWrap: true,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurface,
+                        height: 1.25,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      reference,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: scheme.onSurfaceVariant,
+                        height: 1.3,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      pageLabel,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: scheme.onSurfaceVariant,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 4,
+                child: _ArabicFade(text: preview),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -407,6 +422,3 @@ class _ArabicFade extends StatelessWidget {
     );
   }
 }
-
-double _previewWidth(BuildContext context) =>
-    (MediaQuery.sizeOf(context).width * 0.50).clamp(140.0, 260.0);
