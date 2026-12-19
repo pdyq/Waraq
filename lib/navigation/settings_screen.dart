@@ -206,6 +206,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   .setKeepScreenOn(!settings.keepScreenOn),
             ),
             CupertinoListTile(
+              leading: const _IconTile(AppIcons.fancyPageTurn),
+              padding: _kRowPadding,
+              title: Text(l10n.fancyPageTurn),
+              subtitle: Text(
+                l10n.fancyPageTurnHint,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: AdaptiveSwitch(
+                value: settings.fancyPageTurn,
+                onChanged: (value) => ref
+                    .read(settingsProvider.notifier)
+                    .setFancyPageTurn(value),
+              ),
+              onTap: () => ref
+                  .read(settingsProvider.notifier)
+                  .setFancyPageTurn(!settings.fancyPageTurn),
+            ),
+            CupertinoListTile(
               leading: const _IconTile(AppIcons.palette),
               padding: _kRowPadding,
               title: Text(l10n.colourGuide),
@@ -425,6 +444,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 onChanged: (value) => ref
                     .read(settingsProvider.notifier)
                     .setKeepScreenOn(value),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.fancyPageTurn),
+                subtitle: Text(l10n.fancyPageTurnHint),
+                value: settings.fancyPageTurn,
+                onChanged: (value) => ref
+                    .read(settingsProvider.notifier)
+                    .setFancyPageTurn(value),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,

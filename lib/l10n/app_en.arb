@@ -249,6 +249,8 @@
   "guideListenDetail": "Long-press the player at the bottom to open it and follow the recitation on the page.",
   "keepScreenOn": "Keep screen on",
   "keepScreenOnHint": "Prevent the screen from sleeping while reading.",
+  "fancyPageTurn": "Fancy page animation",
+  "fancyPageTurnHint": "Page-curl turns; on iPad each page turns over the spine like a book.",
   "secondTranslation": "Second translation",
   "none": "None",
   "secondTranslationUnavailable": "Second translation isn’t available offline.",

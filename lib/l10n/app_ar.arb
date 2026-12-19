@@ -201,6 +201,8 @@
   "guideListenDetail": "اضغط مطولًا على المشغّل في الأسفل لفتحه ومتابعة التلاوة على الصفحة.",
   "keepScreenOn": "إبقاء الشاشة مضاءة",
   "keepScreenOnHint": "منع الشاشة من الانطفاء أثناء القراءة.",
+  "fancyPageTurn": "حركة تقليب الصفحة الفاخرة",
+  "fancyPageTurnHint": "تقليب منحني للصفحات؛ على iPad تنقلب كل صفحة على الكعب كالكتاب.",
   "secondTranslation": "ترجمة ثانية",
   "none": "بدون",
   "secondTranslationUnavailable": "الترجمة الثانية غير متاحة دون اتصال.",

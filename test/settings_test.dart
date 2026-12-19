@@ -20,6 +20,7 @@ void main() {
       expect(settings.tajweedAyahView, isTrue);
       expect(settings.allowStretching, isTrue);
       expect(settings.autoSyncInterval, AutoSyncInterval.week);
+      expect(settings.fancyPageTurn, isFalse);
     });
 
     test('unknown languages fall back to the english tafsir', () {
@@ -47,6 +48,7 @@ void main() {
         allowStretching: false,
         autoSyncInterval: AutoSyncInterval.month,
         keepScreenOn: true,
+        fancyPageTurn: true,
         secondTranslationEdition: 85,
         playbackSpeed: 1.25,
         highlightColor: 'red',
@@ -67,6 +69,7 @@ void main() {
       expect(decoded.allowStretching, isFalse);
       expect(decoded.autoSyncInterval, AutoSyncInterval.month);
       expect(decoded.keepScreenOn, isTrue);
+      expect(decoded.fancyPageTurn, isTrue);
       expect(decoded.secondTranslationEdition, 85);
       expect(decoded.playbackSpeed, 1.25);
       expect(decoded.highlightColor, 'red');

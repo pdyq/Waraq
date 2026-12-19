@@ -73,6 +73,7 @@ abstract final class AppIcons {
   static const IconData repeatOne = Icons.repeat_one_rounded;
   static const IconData speed = Icons.speed_rounded;
   static const IconData keepScreenOn = Icons.brightness_high_rounded;
+  static const IconData fancyPageTurn = Icons.auto_stories_rounded;
   static const IconData compare = Icons.compare_arrows_rounded;
   static const IconData gesture = Icons.gesture_rounded;
 }

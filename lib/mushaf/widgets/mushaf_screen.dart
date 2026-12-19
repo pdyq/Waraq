@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -33,6 +34,8 @@ class MushafScreen extends ConsumerStatefulWidget {
 }
 
 class _MushafScreenState extends ConsumerState<MushafScreen> {
+  PageController? _pageController;
+  bool? _pageControllerSpreadMode;
   PageTurnController? _turnController;
   bool? _turnSpreadMode;
   bool? _spreadMode;
@@ -183,10 +186,19 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     final saved = _pinchStartPage;
     _pinchStartPage = null;
     if (saved == null) return;
-    final controller = _turnController;
-    if (controller != null && controller.page != _indexOf(saved)) {
-      _jumpToPageInstant(saved);
+    if (_isOffPage(saved)) _jumpToPageInstant(saved);
+  }
+
+  bool _isOffPage(int page) {
+    final spread = _spreadMode == true;
+    if (ref.read(settingsProvider).fancyPageTurn) {
+      final controller = _turnController;
+      return controller != null && controller.page != page - 1;
     }
+    final controller = _pageController;
+    if (controller == null || !controller.hasClients) return false;
+    return (controller.page?.round() ?? controller.initialPage) !=
+        _pageIndexFor(page, fancy: false, spread: spread);
   }
 
   void _onHighlightTap(AyahHit hit, int page) {
@@ -349,12 +361,47 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     if (!ref.read(followPlaybackProvider)) return;
     final reader = ref.read(readerProvider);
     final spread = _spreadMode == true;
-    final currentIndex =
-        spread ? spreadIndexForPage(reader.page) : reader.page - 1;
-    final targetIndex = spread ? spreadIndexForPage(page) : page - 1;
-    if (targetIndex == currentIndex) return;
+    final current = spread ? spreadIndexForPage(reader.page) : reader.page;
+    final target = spread ? spreadIndexForPage(page) : page;
+    if (target == current) return;
     ref.read(readerProvider.notifier).setPage(page);
-    _turnController?.jumpToPage(targetIndex);
+    final fancy = ref.read(settingsProvider).fancyPageTurn;
+    final index = _pageIndexFor(page, fancy: fancy, spread: spread);
+    if (fancy) {
+      _turnController?.jumpToPage(index);
+    } else {
+      final controller = _pageController;
+      if (controller != null && controller.hasClients) {
+        controller.jumpToPage(index);
+      }
+    }
+  }
+
+  /// Index the active turn view uses for [page]: a zero-based page for the
+  /// fancy per-page view, or a spread index for the swipe view.
+  int _pageIndexFor(int page, {required bool fancy, required bool spread}) {
+    if (fancy) return page.clamp(1, kMadaniPageCount) - 1;
+    return spread
+        ? spreadIndexForPage(page)
+        : page.clamp(1, kMadaniPageCount) - 1;
+  }
+
+  PageController _pageControllerFor(bool spreadMode, int page) {
+    final existing = _pageController;
+    if (existing != null && _pageControllerSpreadMode == spreadMode) {
+      _spreadMode = spreadMode;
+      return existing;
+    }
+    final controller = PageController(
+      initialPage: _pageIndexFor(page, fancy: false, spread: spreadMode),
+    );
+    _pageController = controller;
+    _pageControllerSpreadMode = spreadMode;
+    _spreadMode = spreadMode;
+    if (existing != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => existing.dispose());
+    }
+    return controller;
   }
 
   PageTurnController _turnControllerFor(bool spreadMode, int page) {
@@ -363,10 +410,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       _spreadMode = spreadMode;
       return existing;
     }
-    final index = spreadMode
-        ? spreadIndexForPage(page)
-        : page.clamp(1, kMadaniPageCount) - 1;
-    final controller = PageTurnController(initialPage: index);
+    final controller = PageTurnController(initialPage: page - 1);
     _turnController = controller;
     _turnSpreadMode = spreadMode;
     _spreadMode = spreadMode;
@@ -376,20 +420,33 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     return controller;
   }
 
-  int _indexOf(int page) => _spreadMode == true
-      ? spreadIndexForPage(page)
-      : page.clamp(1, kMadaniPageCount) - 1;
-
   Future<void> _animateToPage(int page) async {
-    final controller = _turnController;
-    if (controller == null || !controller.isAttached) return;
+    final spread = _spreadMode == true;
+    final fancy = ref.read(settingsProvider).fancyPageTurn;
+    final index = _pageIndexFor(page, fancy: fancy, spread: spread);
     _jumpTarget = page;
     try {
-      if (reduceMotionOf(context)) {
-        controller.jumpToPage(_indexOf(page));
-        return;
+      if (fancy) {
+        final controller = _turnController;
+        if (controller == null || !controller.isAttached) return;
+        if (reduceMotionOf(context)) {
+          controller.jumpToPage(index);
+          return;
+        }
+        await controller.animateToPage(index);
+      } else {
+        final controller = _pageController;
+        if (controller == null || !controller.hasClients) return;
+        if (reduceMotionOf(context)) {
+          controller.jumpToPage(index);
+          return;
+        }
+        await controller.animateToPage(
+          index,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+        );
       }
-      await controller.animateToPage(_indexOf(page));
     } on StateError {
       // The view was not ready; the reader page is already updated.
     } finally {
@@ -399,11 +456,20 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
 
   /// Jumps without a turn animation (chrome jumps, search/bookmark jumps).
   void _jumpToPageInstant(int page) {
-    final controller = _turnController;
-    if (controller == null || !controller.isAttached) return;
+    final spread = _spreadMode == true;
+    final fancy = ref.read(settingsProvider).fancyPageTurn;
+    final index = _pageIndexFor(page, fancy: fancy, spread: spread);
     _jumpTarget = page;
     try {
-      controller.jumpToPage(_indexOf(page));
+      if (fancy) {
+        final controller = _turnController;
+        if (controller == null || !controller.isAttached) return;
+        controller.jumpToPage(index);
+      } else {
+        final controller = _pageController;
+        if (controller == null || !controller.hasClients) return;
+        controller.jumpToPage(index);
+      }
     } on StateError {
       // The view was not ready; the reader page is already updated.
     }
@@ -547,10 +613,11 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                     constraints.maxWidth,
                     constraints.maxHeight,
                   );
-                  final controller = _turnControllerFor(
-                    spreadMode,
-                    reader.page,
-                  );
+                  final fancy = settings.fancyPageTurn;
+                  final turnController =
+                      fancy ? _turnControllerFor(spreadMode, reader.page) : null;
+                  final pageController =
+                      fancy ? null : _pageControllerFor(spreadMode, reader.page);
                   final displayPages = spreadMode
                       ? pagesForSpreadIndex(reader.spreadIndex)
                       : [reader.page];
@@ -564,15 +631,12 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                       !reader.highlightMode &&
                       rangePick == null;
 
-                  void handlePageChanged(int index) {
+                  void handlePageChanged(int page) {
                     if (_jumpTarget != null ||
                         _pinchActive ||
                         reader.highlightMode) {
                       return;
                     }
-                    final page = spreadMode
-                        ? firstPageOfSpreadIndex(index)
-                        : index + 1;
                     if (ref.read(readerProvider).page == page) return;
                     _disengageFollow();
                     if (!spreadMode) {
@@ -581,9 +645,13 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                     ref.read(readerProvider.notifier).setPage(page);
                   }
 
-                  Widget buildSpread(List<int> pages) {
+                  Widget buildSpread(
+                    List<int> pages, {
+                    bool stretchSingle = false,
+                  }) {
                     return _SpreadView(
                       pages: pages,
+                      stretchSingle: stretchSingle,
                       padTop: padTop,
                       padBottom: padBottom,
                       palette: palette,
@@ -621,43 +689,87 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                           child: ValueListenableBuilder<bool>(
                             valueListenable: _pinchLock,
                             builder: (context, locked, _) {
-                              return PageTurnView.builder(
-                                key: ValueKey(
-                                  'mushaf-turn-${spreadMode ? 'spread' : 'single'}',
-                                ),
-                                controller: controller,
-                                edge: PageTurnEdge.right,
-                                duration: const Duration(milliseconds: 900),
-                                curve: Curves.easeInOutCubic,
-                                style: PageTurnStyle(
-                                  backgroundColor: palette.paper,
-                                  shadowOpacity: 0.55,
-                                  shadowBlurRadius: 16,
-                                  curlIntensity: 1.05,
-                                  segments: 80,
-                                ),
-                                drag: (reader.highlightMode || locked)
-                                    ? null
-                                    : const PageTurnDrag(
-                                        freeEdgeGrip: 1,
-                                        dragBoxFraction: 1,
+                              if (fancy) {
+                                return PageTurnView.builder(
+                                  key: ValueKey(
+                                    'mushaf-turn-${spreadMode ? 'book' : 'single'}',
+                                  ),
+                                  controller: turnController,
+                                  edge: PageTurnEdge.right,
+                                  layout: spreadMode
+                                      ? const PageTurnLayout.book()
+                                      : const PageTurnLayout.single(),
+                                  duration: const Duration(milliseconds: 900),
+                                  curve: Curves.easeInOutCubic,
+                                  style: PageTurnStyle(
+                                    backgroundColor: palette.paper,
+                                    shadowOpacity: 0.55,
+                                    shadowBlurRadius: 16,
+                                    curlIntensity: 1.05,
+                                    segments: 80,
+                                  ),
+                                  drag: (reader.highlightMode || locked)
+                                      ? null
+                                      : const PageTurnDrag(
+                                          freeEdgeGrip: 1,
+                                          dragBoxFraction: 1,
+                                        ),
+                                  itemCount: kMadaniPageCount,
+                                  onTurnStart: (details) {
+                                    if (details.cause == PageTurnCause.drag) {
+                                      _disengageFollow();
+                                      ref
+                                          .read(readerProvider.notifier)
+                                          .clearAyah();
+                                    }
+                                  },
+                                  onPageChanged: (index) =>
+                                      handlePageChanged(
+                                        spreadMode
+                                            ? firstPageOfSpreadIndex(index ~/ 2)
+                                            : index + 1,
                                       ),
-                                itemCount: spreadMode
-                                    ? spreadCount()
-                                    : kMadaniPageCount,
-                                onTurnStart: (details) {
-                                  if (details.cause == PageTurnCause.drag) {
+                                  itemBuilder: (context, index) =>
+                                      buildSpread(
+                                        [index + 1],
+                                        stretchSingle: spreadMode,
+                                      ),
+                                );
+                              }
+                              return NotificationListener<ScrollStartNotification>(
+                                onNotification: (notification) {
+                                  if (notification.dragDetails != null &&
+                                      !reader.highlightMode) {
                                     _disengageFollow();
                                     ref
                                         .read(readerProvider.notifier)
                                         .clearAyah();
                                   }
+                                  return false;
                                 },
-                                onPageChanged: handlePageChanged,
-                                itemBuilder: (context, index) => buildSpread(
-                                  spreadMode
-                                      ? pagesForSpreadIndex(index)
-                                      : [index + 1],
+                                child: PageView.builder(
+                                  key: ValueKey(
+                                    'mushaf-swipe-${spreadMode ? 'spread' : 'single'}',
+                                  ),
+                                  controller: pageController,
+                                  reverse: true,
+                                  physics: reader.highlightMode
+                                      ? const NeverScrollableScrollPhysics()
+                                      : _PinchLockPhysics(lock: _pinchLock),
+                                  itemCount: spreadMode
+                                      ? spreadCount()
+                                      : kMadaniPageCount,
+                                  onPageChanged: (index) =>
+                                      handlePageChanged(
+                                        spreadMode
+                                            ? firstPageOfSpreadIndex(index)
+                                            : index + 1,
+                                      ),
+                                  itemBuilder: (context, index) => buildSpread(
+                                    spreadMode
+                                        ? pagesForSpreadIndex(index)
+                                        : [index + 1],
+                                  ),
                                 ),
                               );
                             },
@@ -974,6 +1086,7 @@ class _RangePickBanner extends StatelessWidget {
 class _SpreadView extends StatelessWidget {
   const _SpreadView({
     required this.pages,
+    this.stretchSingle = false,
     required this.padTop,
     required this.padBottom,
     required this.palette,
@@ -992,6 +1105,7 @@ class _SpreadView extends StatelessWidget {
   });
 
   final List<int> pages;
+  final bool stretchSingle;
   final double padTop;
   final double padBottom;
   final MushafPalette palette;
@@ -1016,7 +1130,7 @@ class _SpreadView extends StatelessWidget {
       padBottom: padBottom,
       padSide: 0,
       fillHeight: false,
-      stretchWidth: isSpread && settings.allowStretching,
+      stretchWidth: (isSpread || stretchSingle) && settings.allowStretching,
       paper: palette.paper,
       ink: palette.ink,
     );
@@ -1201,5 +1315,24 @@ class _HighlightSaveButton extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+
+/// Locks the swipe view while a two-finger pinch is in progress so the mushaf
+/// under the fingers stays still.
+class _PinchLockPhysics extends ScrollPhysics {
+  const _PinchLockPhysics({required this.lock, super.parent});
+
+  final ValueListenable<bool> lock;
+
+  @override
+  _PinchLockPhysics applyTo(ScrollPhysics? ancestor) {
+    return _PinchLockPhysics(lock: lock, parent: buildParent(ancestor));
+  }
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    return lock.value ? 0.0 : super.applyPhysicsToUserOffset(position, offset);
   }
 }

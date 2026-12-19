@@ -36,6 +36,7 @@ class WaraqSettings {
     this.allowStretching = true,
     this.autoSyncInterval = AutoSyncInterval.week,
     this.keepScreenOn = false,
+    this.fancyPageTurn = false,
     this.secondTranslationEdition,
     this.playbackSpeed = 1.0,
     this.highlightColor = 'yellow',
@@ -58,6 +59,9 @@ class WaraqSettings {
   final bool allowStretching;
   final AutoSyncInterval autoSyncInterval;
   final bool keepScreenOn;
+
+  /// Page-curl turn with a real book spread on tablets. Off by default.
+  final bool fancyPageTurn;
 
   /// Optional second translation shown under the primary one in the ayah sheet.
   final int? secondTranslationEdition;
@@ -89,6 +93,7 @@ class WaraqSettings {
     AutoSyncInterval? autoSyncInterval,
     int? secondTranslationEdition,
     bool? keepScreenOn,
+    bool? fancyPageTurn,
     double? playbackSpeed,
     String? highlightColor,
   }) {
@@ -112,6 +117,7 @@ class WaraqSettings {
       allowStretching: allowStretching ?? this.allowStretching,
       autoSyncInterval: autoSyncInterval ?? this.autoSyncInterval,
       keepScreenOn: keepScreenOn ?? this.keepScreenOn,
+      fancyPageTurn: fancyPageTurn ?? this.fancyPageTurn,
       secondTranslationEdition:
           secondTranslationEdition ?? this.secondTranslationEdition,
       playbackSpeed: playbackSpeed ?? this.playbackSpeed,
@@ -138,6 +144,7 @@ class WaraqSettings {
       allowStretching: allowStretching,
       autoSyncInterval: autoSyncInterval,
       keepScreenOn: keepScreenOn,
+      fancyPageTurn: fancyPageTurn,
       secondTranslationEdition: edition,
       playbackSpeed: playbackSpeed,
       highlightColor: highlightColor,
@@ -189,6 +196,7 @@ class WaraqSettings {
         'allowStretching': allowStretching,
         'autoSyncInterval': autoSyncInterval.name,
         'keepScreenOn': keepScreenOn,
+        'fancyPageTurn': fancyPageTurn,
         'secondTranslationEdition': secondTranslationEdition,
         'playbackSpeed': playbackSpeed,
         'highlightColor': highlightColor,
@@ -236,6 +244,7 @@ class WaraqSettings {
         orElse: () => fallback.autoSyncInterval,
       ),
       keepScreenOn: json['keepScreenOn'] as bool? ?? fallback.keepScreenOn,
+      fancyPageTurn: json['fancyPageTurn'] as bool? ?? fallback.fancyPageTurn,
       secondTranslationEdition: (json['secondTranslationEdition'] as num?)?.toInt(),
       playbackSpeed: (json['playbackSpeed'] as num?)?.toDouble() ??
           fallback.playbackSpeed,

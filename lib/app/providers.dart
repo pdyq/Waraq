@@ -261,6 +261,9 @@ class SettingsController extends StateNotifier<WaraqSettings> {
   void setKeepScreenOn(bool value) =>
       update((s) => s.copyWith(keepScreenOn: value));
 
+  void setFancyPageTurn(bool value) =>
+      update((s) => s.copyWith(fancyPageTurn: value));
+
   void setSecondTranslationEdition(int? id) =>
       update((s) => s.withSecondTranslationEdition(id));
 
