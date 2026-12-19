@@ -181,21 +181,41 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
               child: _themeControl(l10n, settings),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
-              child: _fieldLabel(context, l10n.language),
-            ),
-            ..._cupertinoLanguageRows(context, l10n, settings),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _fieldLabel(context, l10n.numerals),
-                  const SizedBox(height: 8),
-                  _numeralsControl(l10n, settings),
-                ],
+            CupertinoListTile(
+              leading: const _IconTile(AppIcons.translate),
+              padding: _kRowPadding,
+              title: Text(l10n.language),
+              subtitle: Text(
+                _nativeLanguage(settings.uiLanguage),
+                style: TextStyle(
+                  fontFamily: settings.uiLanguage == 'ar'
+                      ? kArabicFontFamily
+                      : null,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
+              trailing: const Icon(AppIcons.chevronForward, size: 16),
+              onTap: () async {
+                final codes = [
+                  for (final locale in AppLocalizations.supportedLocales)
+                    locale.languageCode,
+                ];
+                final picked = await _showChoice<String>(
+                  context,
+                  title: l10n.language,
+                  values: codes,
+                  labelOf: _nativeLanguage,
+                  initialIndex: codes.indexOf(settings.uiLanguage),
+                );
+                if (picked == null) return;
+                ref
+                    .read(settingsProvider.notifier)
+                    .update((s) => s.copyWith(uiLanguage: picked));
+              },
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Center(child: _numeralsControl(l10n, settings)),
             ),
           ],
         ),
@@ -520,14 +540,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _themeControl(l10n, settings),
-              const SizedBox(height: 14),
-              _fieldLabel(context, l10n.language),
-              const SizedBox(height: 2),
-              ..._materialLanguageRows(context, l10n, settings),
               const SizedBox(height: 12),
-              _fieldLabel(context, l10n.numerals),
-              const SizedBox(height: 8),
-              _numeralsControl(l10n, settings),
+              AdaptiveMenuField<String>(
+                value: AppLocalizations.supportedLocales.any(
+                  (locale) => locale.languageCode == settings.uiLanguage,
+                )
+                    ? settings.uiLanguage
+                    : AppLocalizations.supportedLocales.first.languageCode,
+                items: [
+                  for (final locale in AppLocalizations.supportedLocales)
+                    locale.languageCode,
+                ],
+                labelOf: _nativeLanguage,
+                onChanged: (language) => ref
+                    .read(settingsProvider.notifier)
+                    .update((s) => s.copyWith(uiLanguage: language)),
+              ),
+              const SizedBox(height: 12),
+              Center(child: _numeralsControl(l10n, settings)),
             ],
           ),
         ),
@@ -790,93 +820,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Widget _fieldLabel(BuildContext context, String text) {
-    final theme = Theme.of(context);
-    return Text(
-      text,
-      style: theme.textTheme.labelMedium?.copyWith(
-        color: theme.colorScheme.onSurfaceVariant,
-      ),
-    );
-  }
-
-  List<Widget> _cupertinoLanguageRows(
-    BuildContext context,
-    AppLocalizations l10n,
-    WaraqSettings settings,
-  ) {
-    final scheme = Theme.of(context).colorScheme;
-    return [
-      for (final locale in AppLocalizations.supportedLocales)
-        CupertinoListTile(
-          padding: _kRowPadding,
-          title: Text(
-            kLocaleNativeNames[locale.languageCode] ??
-                locale.languageCode.toUpperCase(),
-            style: TextStyle(
-              fontFamily: locale.languageCode == 'ar'
-                  ? kArabicFontFamily
-                  : null,
-              fontSize: 17,
-            ),
-          ),
-          trailing: settings.uiLanguage == locale.languageCode
-              ? Icon(AppIcons.check, size: 20, color: scheme.primary)
-              : null,
-          onTap: () => ref
-              .read(settingsProvider.notifier)
-              .update((s) => s.copyWith(uiLanguage: locale.languageCode)),
-        ),
-    ];
-  }
-
-  List<Widget> _materialLanguageRows(
-    BuildContext context,
-    AppLocalizations l10n,
-    WaraqSettings settings,
-  ) {
-    final scheme = Theme.of(context).colorScheme;
-    return [
-      for (final locale in AppLocalizations.supportedLocales)
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          selected: settings.uiLanguage == locale.languageCode,
-          title: Text(
-            kLocaleNativeNames[locale.languageCode] ??
-                locale.languageCode.toUpperCase(),
-            style: TextStyle(
-              fontFamily: locale.languageCode == 'ar'
-                  ? kArabicFontFamily
-                  : null,
-              fontSize: 17,
-            ),
-          ),
-          trailing: settings.uiLanguage == locale.languageCode
-              ? Icon(AppIcons.check, color: scheme.primary)
-              : null,
-          onTap: () => ref
-              .read(settingsProvider.notifier)
-              .update((s) => s.copyWith(uiLanguage: locale.languageCode)),
-        ),
-    ];
-  }
+  String _nativeLanguage(String code) =>
+      kLocaleNativeNames[code] ?? code.toUpperCase();
 
   Widget _numeralsControl(AppLocalizations l10n, WaraqSettings settings) {
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: AlignmentDirectional.centerStart,
-      child: _glassSegment(
-        AdaptiveSegmented<NumeralStyle>(
-          value: settings.numeralStyle,
-          transparentBackground: true,
-          childPadding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
-          onChanged: (style) =>
-              ref.read(settingsProvider.notifier).setNumeralStyle(style),
-          children: {
-            NumeralStyle.western: Text(l10n.westernNumerals),
-            NumeralStyle.eastern: Text(l10n.easternNumerals),
-          },
-        ),
+    return _glassSegment(
+      AdaptiveSegmented<NumeralStyle>(
+        value: settings.numeralStyle,
+        transparentBackground: true,
+        childPadding: const EdgeInsets.symmetric(vertical: 7, horizontal: 14),
+        onChanged: (style) =>
+            ref.read(settingsProvider.notifier).setNumeralStyle(style),
+        children: {
+          NumeralStyle.western: Text(l10n.westernNumerals),
+          NumeralStyle.eastern: Text(l10n.easternNumerals),
+        },
       ),
     );
   }
