@@ -49,7 +49,9 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   int? _dragStartWord;
   AyahRef? _dragEndAyah;
   int? _dragEndWord;
+  int? _dragPage;
   bool _highlightHintShown = false;
+  List<HighlightSpan>? _highlightSnapshot;
 
   // Immersive pinch state.
   final Map<int, Offset> _pointers = {};
@@ -99,8 +101,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       _pinchStartSpan = (points[0] - points[1]).distance;
       _pinchTriggered = false;
       final reader = ref.read(readerProvider);
-      final canPinch = !reader.chromeVisible &&
-          !reader.highlightMode &&
+      final canPinch = !reader.highlightMode &&
           ref.read(rangePickProvider) == null;
       if (canPinch) {
         _pinchStartPage = reader.page;
@@ -117,18 +118,18 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       return;
     }
     final reader = ref.read(readerProvider);
-    if (reader.chromeVisible ||
-        reader.highlightMode ||
+    if (reader.highlightMode ||
         ref.read(rangePickProvider) != null) {
       return;
     }
     final points = _pointers.values.take(2).toList(growable: false);
     final span = (points[0] - points[1]).distance;
     final ratio = span / startSpan;
-    if (ratio >= 1.28 && !reader.immersive) {
+    if (ratio >= 1.28 && !(reader.immersive && !reader.chromeVisible)) {
       _pinchTriggered = true;
       HapticFeedback.mediumImpact();
-      ref.read(readerProvider.notifier).setImmersive(true);
+      // Pinch-out works with chrome on too: hide chrome and system bars.
+      ref.read(readerProvider.notifier).enterImmersive();
     } else if (ratio <= 0.78 && reader.immersive) {
       _pinchTriggered = true;
       HapticFeedback.mediumImpact();
@@ -169,6 +170,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     final word = hit.ayahWord;
     if (word == null) return;
     setState(() {
+      _dragPage = page;
       _dragStartAyah = hit.ayah;
       _dragStartWord = word;
       _dragEndAyah = hit.ayah;
@@ -201,7 +203,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       return;
     }
     ref.read(highlightsProvider.notifier).paintRange(
-          page: page,
+          page: _dragPage ?? page,
           startAyah: startAyah,
           startWord: startWord,
           endAyah: endAyah,
@@ -209,24 +211,82 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
           color: activeHighlightColor(ref),
         );
     HapticFeedback.mediumImpact();
-    setState(() {
-      _dragStartAyah = null;
-      _dragStartWord = null;
-      _dragEndAyah = null;
-      _dragEndWord = null;
-    });
+    setState(_clearDragState);
   }
 
   void _clearDragState() {
+    _dragPage = null;
     _dragStartAyah = null;
     _dragStartWord = null;
     _dragEndAyah = null;
     _dragEndWord = null;
   }
 
-  void _exitHighlightMode() {
+  /// Green tick: keep the edits (already live) and leave highlight mode.
+  void _saveHighlightMode() {
     setState(_clearDragState);
+    _highlightSnapshot = null;
     ref.read(readerProvider.notifier).exitHighlightMode();
+  }
+
+  /// Red X: discard every edit made since entering highlight mode.
+  void _cancelHighlightMode() {
+    final snapshot = _highlightSnapshot;
+    _highlightSnapshot = null;
+    setState(_clearDragState);
+    if (snapshot != null) {
+      ref.read(highlightsProvider.notifier).restore(snapshot);
+    }
+    ref.read(readerProvider.notifier).exitHighlightMode();
+  }
+
+  List<HighlightSpan> _withDragPreview(
+    List<HighlightSpan> saved,
+    HighlightColor color,
+  ) {
+    final startAyah = _dragStartAyah;
+    final endAyah = _dragEndAyah;
+    final startWord = _dragStartWord;
+    final endWord = _dragEndWord;
+    if (startAyah == null ||
+        endAyah == null ||
+        startWord == null ||
+        endWord == null) {
+      return saved;
+    }
+    final range = normalizeHighlightSpan(
+      startSurah: startAyah.surah,
+      startAyah: startAyah.ayah,
+      startWord: startWord,
+      endSurah: endAyah.surah,
+      endAyah: endAyah.ayah,
+      endWord: endWord,
+    );
+    final preview = HighlightSpan(
+      id: -1,
+      page: _dragPage ?? ref.read(readerProvider).page,
+      surah: range.surah,
+      ayah: range.ayah,
+      startWord: range.startWord,
+      endSurah: range.endSurah,
+      endAyah: range.endAyah,
+      endWord: range.endWord,
+      color: color,
+      createdAt: 0,
+    );
+    return [
+      for (final highlight in saved)
+        if (!highlight.overlapsWords(
+          range.surah,
+          range.ayah,
+          range.startWord,
+          range.endSurah,
+          range.endAyah,
+          range.endWord,
+        ))
+          highlight,
+      preview,
+    ];
   }
 
   void _disengageFollow() {
@@ -318,7 +378,9 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     final reader = ref.watch(readerProvider);
     final settings = ref.watch(settingsProvider);
     final rangePick = ref.watch(rangePickProvider);
-    final highlights = ref.watch(highlightsProvider);
+    final savedHighlights = ref.watch(highlightsProvider);
+    final activeHighlight = HighlightColorX.parse(settings.highlightColor);
+    final highlights = _withDragPreview(savedHighlights, activeHighlight);
     final hideText = ref.watch(hideTextWhilePlayingProvider);
     final audioActive = ref.watch(playbackPositionProvider).valueOrNull != null;
     final l10n = AppLocalizations.of(context);
@@ -384,6 +446,9 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       }
       if (previous?.highlightMode != next.highlightMode) {
         if (next.highlightMode) {
+          _highlightSnapshot = List<HighlightSpan>.of(
+            ref.read(highlightsProvider),
+          );
           if (!_highlightHintShown) {
             _highlightHintShown = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -421,7 +486,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       canPop: !reader.highlightMode,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && ref.read(readerProvider).highlightMode) {
-          _exitHighlightMode();
+          _cancelHighlightMode();
         }
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
@@ -625,7 +690,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                           child: HighlightPenButton(
                             pages: displayPages,
                             floating: true,
-                            onTap: () {},
                           ),
                         ),
                         Positioned(
@@ -633,37 +697,22 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                           right: 0,
                           bottom: (immersiveActive ? media.bottom : 0) + 16,
                           child: Center(
-                            child: _HighlightExitButton(
-                              label: l10n.highlightExit,
-                              onTap: _exitHighlightMode,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _HighlightSaveButton(
+                                  label: l10n.highlightSave,
+                                  onTap: _saveHighlightMode,
+                                ),
+                                const SizedBox(width: 18),
+                                _HighlightExitButton(
+                                  label: l10n.highlightExit,
+                                  onTap: _cancelHighlightMode,
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                        if (_dragStartAyah != null &&
-                            _dragStartWord != null &&
-                            _dragEndAyah != null &&
-                            _dragEndWord != null)
-                          Positioned(
-                            top: 12 + media.top,
-                            left: 0,
-                            right: 0,
-                            child: Center(
-                              child: _HighlightRangePill(
-                                label: _dragStartAyah == _dragEndAyah
-                                    ? (normalizedHighlightRange(
-                                              _dragStartWord!,
-                                              _dragEndWord!,
-                                            ).$1 ==
-                                            normalizedHighlightRange(
-                                              _dragStartWord!,
-                                              _dragEndWord!,
-                                            ).$2
-                                        ? '${_dragStartWord!}'
-                                        : '${normalizedHighlightRange(_dragStartWord!, _dragEndWord!).$1}–${normalizedHighlightRange(_dragStartWord!, _dragEndWord!).$2}')
-                                    : '${_dragStartAyah!.ayah}:${_dragStartWord!}–${_dragEndAyah!.ayah}:${_dragEndWord!}',
-                              ),
-                            ),
-                          ),
                       ],
                       if (rangePick != null && !reader.highlightMode)
                         Positioned(
@@ -1063,35 +1112,36 @@ class _HighlightExitButton extends StatelessWidget {
   }
 }
 
-class _HighlightRangePill extends StatelessWidget {
-  const _HighlightRangePill({required this.label});
+
+class _HighlightSaveButton extends StatelessWidget {
+  const _HighlightSaveButton({required this.label, required this.onTap});
 
   final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: scheme.onSurface.withValues(alpha: 0.12)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.14),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: const Color(0xFF2E7D32),
+        shape: const CircleBorder(),
+        elevation: 4,
+        shadowColor: Colors.black.withValues(alpha: 0.35),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 52,
+            height: 52,
+            child: Icon(
+              AppIcons.check,
+              size: 27,
+              color: Colors.white,
+              semanticLabel: label,
+            ),
           ),
-        ],
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-          color: scheme.onSurface,
-          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );

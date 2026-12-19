@@ -244,7 +244,7 @@
   "guideSwipe": "Turn the page",
   "guideSwipeDetail": "Swipe left to move forward and right to go back.",
   "guidePinch": "Go fullscreen",
-  "guidePinchDetail": "With the controls hidden, pinch out to enter immersive reading and pinch in to exit.",
+  "guidePinchDetail": "Pinch out anywhere on the mushaf to enter immersive reading and pinch in to exit.",
   "guideListen": "Listen and follow",
   "guideListenDetail": "Long-press the player at the bottom to open it and follow the recitation on the page.",
   "keepScreenOn": "Keep screen on",
@@ -309,5 +309,6 @@
   "playbackSpeed": "Playback speed",
   "hideText": "Hide text while listening",
   "hideTextHint": "Hold the page to peek.",
-  "peekHint": "Hold to peek"
+  "peekHint": "Hold to peek",
+  "highlightSave": "Save highlights"
 }

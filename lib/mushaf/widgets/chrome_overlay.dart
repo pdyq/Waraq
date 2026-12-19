@@ -342,7 +342,6 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
     final highlightAction = HighlightPenButton(
       pages: widget.pages,
       iconColor: textColor,
-      onTap: () => ref.read(readerProvider.notifier).enterHighlightMode(),
     );
     if (large) {
       return Row(

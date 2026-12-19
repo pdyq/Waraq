@@ -269,6 +269,37 @@ class HighlightRepository {
     return db.db.updatedRows;
   }
 
+  /// Replaces every stored highlight with [spans], preserving ids and order.
+  /// Used to roll back a cancelled highlight-mode session.
+  void replaceAll(Iterable<HighlightSpan> spans) {
+    db.db.execute('BEGIN;');
+    try {
+      db.db.execute('DELETE FROM highlights;');
+      for (final span in spans) {
+        db.db.execute(
+          'INSERT INTO highlights (id, page, surah, ayah, start_word, end_surah, end_ayah, end_word, color, created_at) '
+          'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [
+            span.id,
+            span.page,
+            span.surah,
+            span.ayah,
+            span.startWord,
+            span.endSurah,
+            span.endAyah,
+            span.endWord,
+            span.color.id,
+            span.createdAt,
+          ],
+        );
+      }
+      db.db.execute('COMMIT;');
+    } on Object {
+      db.db.execute('ROLLBACK;');
+      rethrow;
+    }
+  }
+
   HighlightSpan _insert({
     required int page,
     required int surah,

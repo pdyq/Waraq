@@ -246,4 +246,35 @@ void main() {
     expect(compareWordPos(1, 7, 9, 2, 1, 1), lessThan(0));
     expect(compareWordPos(2, 3, 1, 2, 3, 2), lessThan(0));
   });
+  test('replaceAll restores a cancelled highlight-mode snapshot', () {
+    final db = WaraqDb.inMemory();
+    addTearDown(db.close);
+    final repo = HighlightRepository(db);
+    paintSameAyah(
+      repo,
+      page: 3,
+      surah: 2,
+      ayah: 255,
+      a: 2,
+      b: 4,
+      color: HighlightColor.yellow,
+    );
+    final snapshot = repo.all();
+    repo.toggleWord(
+      page: 3,
+      surah: 2,
+      ayah: 255,
+      word: 9,
+      color: HighlightColor.blue,
+    );
+    expect(repo.all(), hasLength(2));
+    repo.replaceAll(snapshot);
+    final restored = repo.all();
+    expect(restored, hasLength(1));
+    expect(restored.single.id, snapshot.single.id);
+    expect(restored.single.color, HighlightColor.yellow);
+    expect(restored.single.startWord, 2);
+    expect(restored.single.endWord, 4);
+  });
+
 }

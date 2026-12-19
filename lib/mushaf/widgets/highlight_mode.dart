@@ -46,14 +46,12 @@ class HighlightPenButton extends ConsumerStatefulWidget {
   const HighlightPenButton({
     super.key,
     required this.pages,
-    required this.onTap,
     this.floating = false,
     this.iconColor,
   });
 
   /// Currently visible page(s): used by "remove all highlights".
   final List<int> pages;
-  final VoidCallback onTap;
   final bool floating;
   final Color? iconColor;
 
@@ -76,14 +74,18 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
     _palette = null;
   }
 
-  void _openPalette() {
+  void _openPalette({bool strong = false}) {
     if (_palette != null) return;
     final anchorContext = _anchorKey.currentContext;
     final overlay = Overlay.of(context, rootOverlay: true);
     final box = anchorContext?.findRenderObject() as RenderBox?;
     final overlayBox = overlay.context.findRenderObject() as RenderBox?;
     if (box == null || overlayBox == null) return;
-    HapticFeedback.mediumImpact();
+    if (strong) {
+      HapticFeedback.mediumImpact();
+    } else {
+      HapticFeedback.selectionClick();
+    }
     final topLeft = box.localToGlobal(Offset.zero, ancestor: overlayBox);
     final top = topLeft.dy + box.size.height + 6;
     final right = overlayBox.size.width - (topLeft.dx + box.size.width);
@@ -93,6 +95,16 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
         top: top,
         right: right,
         onClose: _closePalette,
+        onColorPicked: (color) {
+          HapticFeedback.selectionClick();
+          ref.read(settingsProvider.notifier).setHighlightColor(color);
+          _closePalette();
+          if (!widget.floating) {
+            // Choosing a colour from the reader chrome starts highlighting
+            // with that colour; cancelling the menu leaves the reader as is.
+            ref.read(readerProvider.notifier).enterHighlightMode();
+          }
+        },
       ),
     );
     overlay.insert(_palette!);
@@ -111,13 +123,13 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
     );
     final Widget button = Semantics(
       button: true,
-      label: l10n.highlight,
-      onTap: widget.onTap,
+      label: l10n.highlightOptions,
+      onTap: () => _openPalette(),
       child: GestureDetector(
         key: _anchorKey,
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onLongPress: _openPalette,
+        onTap: () => _openPalette(),
+        onLongPress: () => _openPalette(strong: true),
         child: widget.floating
             ? Container(
                 width: 44,
@@ -143,7 +155,9 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
               ),
       ),
     );
-    return widget.floating ? button : Tooltip(message: l10n.highlight, child: button);
+    return widget.floating
+        ? button
+        : Tooltip(message: l10n.highlightOptions, child: button);
   }
 }
 
@@ -155,12 +169,14 @@ class _HighlightPaletteOverlay extends ConsumerWidget {
     required this.top,
     required this.right,
     required this.onClose,
+    required this.onColorPicked,
   });
 
   final List<int> pages;
   final double top;
   final double right;
   final VoidCallback onClose;
+  final ValueChanged<HighlightColor> onColorPicked;
 
   Future<void> _confirmTrash(
     BuildContext context,
@@ -205,11 +221,7 @@ class _HighlightPaletteOverlay extends ConsumerWidget {
         foreground: Colors.black.withValues(alpha: 0.78),
         selected: selected,
         icon: selected ? AppIcons.check : null,
-        onTap: () {
-          HapticFeedback.selectionClick();
-          ref.read(settingsProvider.notifier).setHighlightColor(color);
-          onClose();
-        },
+        onTap: () => onColorPicked(color),
       );
     }
 

@@ -161,6 +161,12 @@ class HighlightsController extends StateNotifier<List<HighlightSpan>> {
     state = repository.all();
     return count;
   }
+
+  /// Rolls highlights back to a snapshot (cancel highlight mode).
+  void restore(List<HighlightSpan> spans) {
+    repository.replaceAll(spans);
+    state = repository.all();
+  }
 }
 
 /// Actual bytes used under the app support directory (DB + audio downloads).
@@ -354,6 +360,15 @@ class ReaderController extends StateNotifier<ReaderState> {
   void setImmersive(bool value) {
     if (state.immersive == value) return;
     state = state.copyWith(immersive: value);
+  }
+
+  /// Pinch-out, even with chrome visible: hide chrome + system bars.
+  void enterImmersive() {
+    state = state.copyWith(
+      immersive: true,
+      chromeVisible: false,
+      clearAyah: true,
+    );
   }
 
   void enterHighlightMode() {
