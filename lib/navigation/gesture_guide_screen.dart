@@ -260,33 +260,6 @@ class _WelcomePage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l10n.language, style: labelStyle),
-                  const SizedBox(height: 6),
-                  _glassSegment(
-                    AdaptiveSegmented<String>(
-                      value: settings.uiLanguage,
-                      transparentBackground: true,
-                      onChanged: (language) => controller.update(
-                        (s) => s.copyWith(uiLanguage: language),
-                      ),
-                      children: {
-                        for (final locale in AppLocalizations.supportedLocales)
-                          locale.languageCode: Text(
-                            kLocaleNativeNames[locale.languageCode] ??
-                                locale.languageCode.toUpperCase(),
-                            style: TextStyle(
-                              fontFamily: locale.languageCode == 'ar'
-                                  ? kArabicFontFamily
-                                  : null,
-                              fontSize: 17,
-                            ),
-                          ),
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(l10n.theme, style: labelStyle),
-                  const SizedBox(height: 6),
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
@@ -316,6 +289,31 @@ class _WelcomePage extends ConsumerWidget {
                             label: l10n.night,
                             glyph: ThemeGlyph.moon,
                           ),
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Center(
+                    child: _glassSegment(
+                      AdaptiveSegmented<String>(
+                        value: settings.uiLanguage,
+                        transparentBackground: true,
+                        onChanged: (language) => controller.update(
+                          (s) => s.copyWith(uiLanguage: language),
+                        ),
+                        children: {
+                          for (final locale in AppLocalizations.supportedLocales)
+                            locale.languageCode: Text(
+                              kLocaleNativeNames[locale.languageCode] ??
+                                  locale.languageCode.toUpperCase(),
+                              style: TextStyle(
+                                fontFamily: locale.languageCode == 'ar'
+                                    ? kArabicFontFamily
+                                    : null,
+                                fontSize: 17,
+                              ),
+                            ),
                         },
                       ),
                     ),
