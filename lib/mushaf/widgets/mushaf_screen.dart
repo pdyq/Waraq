@@ -1,8 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart'
-    show ValueListenable, defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -34,8 +33,8 @@ class MushafScreen extends ConsumerStatefulWidget {
 }
 
 class _MushafScreenState extends ConsumerState<MushafScreen> {
-  PageController? _controller;
   PageCurlController? _curlController;
+  bool? _curlSpreadMode;
   bool? _spreadMode;
   ChromeBarExtents? _barExtents;
   int _followSeq = 0;
@@ -76,7 +75,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   void dispose() {
     _followSeq++;
     _tapTimer?.cancel();
-    _controller?.dispose();
     _pinchLock.dispose();
     _applySystemUi(false);
     super.dispose();
@@ -185,18 +183,9 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     final saved = _pinchStartPage;
     _pinchStartPage = null;
     if (saved == null) return;
-    if (_spreadMode == true) {
-      final controller = _controller;
-      if (controller == null || !controller.hasClients) return;
-      if (controller.page?.round() != _indexOf(saved)) {
-        // Safety net: if anything still nudged the PageView, put it back.
-        _jumpToPageInstant(saved);
-      }
-    } else {
-      final controller = _curlController;
-      if (controller != null && controller.page != _indexOf(saved)) {
-        _jumpToPageInstant(saved);
-      }
+    final controller = _curlController;
+    if (controller != null && controller.page != _indexOf(saved)) {
+      _jumpToPageInstant(saved);
     }
   }
 
@@ -365,49 +354,25 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     final targetIndex = spread ? spreadIndexForPage(page) : page - 1;
     if (targetIndex == currentIndex) return;
     ref.read(readerProvider.notifier).setPage(page);
-    if (spread) {
-      final controller = _controller;
-      if (controller != null && controller.hasClients) {
-        controller.jumpToPage(targetIndex);
-      }
-    } else {
-      _curlController?.jumpToPage(targetIndex);
-    }
+    _curlController?.jumpToPage(targetIndex);
   }
 
-  PageController _controllerFor(bool spreadMode, int page) {
-    final existing = _controller;
-    if (existing != null && _spreadMode == spreadMode) return existing;
-    final index = spreadMode ? spreadIndexForPage(page) : page - 1;
-    final controller = PageController(initialPage: index);
-    final oldCurl = _curlController;
-    _curlController = null;
+  PageCurlController _curlControllerFor(bool spreadMode, int page) {
+    final existing = _curlController;
+    if (existing != null && _curlSpreadMode == spreadMode) {
+      _spreadMode = spreadMode;
+      return existing;
+    }
+    final index = spreadMode
+        ? spreadIndexForPage(page)
+        : page.clamp(1, kMadaniPageCount) - 1;
+    final controller = PageCurlController(initialPage: index);
+    _curlController = controller;
+    _curlSpreadMode = spreadMode;
     _spreadMode = spreadMode;
-    _controller = controller;
     if (existing != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => existing.dispose());
     }
-    if (oldCurl != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => oldCurl.dispose());
-    }
-    return controller;
-  }
-
-  PageCurlController _curlControllerFor(int page) {
-    _spreadMode = false;
-    final existingPageController = _controller;
-    if (existingPageController != null) {
-      _controller = null;
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => existingPageController.dispose(),
-      );
-    }
-    final existing = _curlController;
-    if (existing != null) return existing;
-    final controller = PageCurlController(
-      initialPage: page.clamp(1, kMadaniPageCount) - 1,
-    );
-    _curlController = controller;
     return controller;
   }
 
@@ -416,38 +381,13 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       : page.clamp(1, kMadaniPageCount) - 1;
 
   Future<void> _animateToPage(int page) async {
-    if (_spreadMode != true) {
-      _jumpToPageInstant(page);
-      return;
-    }
-    final controller = _controller;
-    if (controller == null || !controller.hasClients) return;
-    _jumpTarget = page;
-    try {
-      if (reduceMotionOf(context)) {
-        controller.jumpToPage(_indexOf(page));
-        return;
-      }
-      await controller.animateToPage(
-        _indexOf(page),
-        duration: const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
-      );
-    } finally {
-      if (_jumpTarget == page) _jumpTarget = null;
-    }
+    _jumpToPageInstant(page);
   }
 
   /// Jumps without a turn animation (chrome jumps, search/bookmark jumps).
   void _jumpToPageInstant(int page) {
     _jumpTarget = page;
-    if (_spreadMode != true) {
-      _curlController?.jumpToPage(_indexOf(page));
-    } else {
-      final controller = _controller;
-      if (controller == null || !controller.hasClients) return;
-      controller.jumpToPage(_indexOf(page));
-    }
+    _curlController?.jumpToPage(_indexOf(page));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_jumpTarget == page) _jumpTarget = null;
     });
@@ -588,10 +528,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                     constraints.maxWidth,
                     constraints.maxHeight,
                   );
-                  final controller =
-                      spreadMode ? _controllerFor(true, reader.page) : null;
-                  final curlController =
-                      spreadMode ? null : _curlControllerFor(reader.page);
+                  final controller = _curlControllerFor(
+                    spreadMode,
+                    reader.page,
+                  );
                   final displayPages = spreadMode
                       ? pagesForSpreadIndex(reader.spreadIndex)
                       : [reader.page];
@@ -659,54 +599,35 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                           onPointerUp: (event) => _finishPointer(event.pointer),
                           onPointerCancel: (event) =>
                               _finishPointer(event.pointer),
-                          child: spreadMode
-                              ? NotificationListener<ScrollStartNotification>(
-                                  onNotification: (notification) {
-                                    if (notification.dragDetails != null &&
-                                        !reader.highlightMode) {
-                                      _disengageFollow();
-                                      ref
-                                          .read(readerProvider.notifier)
-                                          .clearAyah();
-                                    }
-                                    return false;
-                                  },
-                                  child: PageView.builder(
-                                    controller: controller,
-                                    reverse: true,
-                                    physics: reader.highlightMode
-                                        ? const NeverScrollableScrollPhysics()
-                                        : _PinchLockPhysics(lock: _pinchLock),
-                                    itemCount: spreadCount(),
-                                    onPageChanged: handlePageChanged,
-                                    itemBuilder: (context, index) => buildSpread(
-                                      pagesForSpreadIndex(index),
-                                    ),
-                                  ),
-                                )
-                              : ValueListenableBuilder<bool>(
-                                  valueListenable: _pinchLock,
-                                  builder: (context, locked, _) {
-                                    return PageCurlView(
-                                      controller: curlController,
-                                      itemCount: kMadaniPageCount,
-                                      pageColor: palette.paper,
-                                      backColor: palette.paper,
-                                      ink: 0.10,
-                                      shadow: 0.85,
-                                      maxRadius: 48,
-                                      dragSensitivity: 0.78,
-                                      duration: const Duration(
-                                        milliseconds: 560,
-                                      ),
-                                      enableGestures:
-                                          !reader.highlightMode && !locked,
-                                      onPageChanged: handlePageChanged,
-                                      itemBuilder: (context, index) =>
-                                          buildSpread([index + 1]),
-                                    );
-                                  },
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable: _pinchLock,
+                            builder: (context, locked, _) {
+                              return PageCurlView(
+                                key: ValueKey(
+                                  'mushaf-curl-${spreadMode ? 'spread' : 'single'}',
                                 ),
+                                controller: controller,
+                                itemCount: spreadMode
+                                    ? spreadCount()
+                                    : kMadaniPageCount,
+                                pageColor: palette.paper,
+                                backColor: palette.paper,
+                                ink: 0.10,
+                                shadow: 0.85,
+                                maxRadius: 48,
+                                dragSensitivity: 0.78,
+                                duration: const Duration(milliseconds: 560),
+                                enableGestures:
+                                    !reader.highlightMode && !locked,
+                                onPageChanged: handlePageChanged,
+                                itemBuilder: (context, index) => buildSpread(
+                                  spreadMode
+                                      ? pagesForSpreadIndex(index)
+                                      : [index + 1],
+                                ),
+                              );
+                            },
+                          ),
                         ),
                       ),
                       if (veilVisible)
@@ -1246,24 +1167,5 @@ class _HighlightSaveButton extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-
-/// Locks user scrolling while a two-finger pinch is in progress so the mushaf
-/// under the fingers stays still.
-class _PinchLockPhysics extends ScrollPhysics {
-  const _PinchLockPhysics({required this.lock, super.parent});
-
-  final ValueListenable<bool> lock;
-
-  @override
-  _PinchLockPhysics applyTo(ScrollPhysics? ancestor) {
-    return _PinchLockPhysics(lock: lock, parent: buildParent(ancestor));
-  }
-
-  @override
-  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
-    return lock.value ? 0.0 : super.applyPhysicsToUserOffset(position, offset);
   }
 }

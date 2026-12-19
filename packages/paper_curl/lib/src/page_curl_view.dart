@@ -189,6 +189,7 @@ class _PageCurlViewState extends State<PageCurlView>
   final Map<int, GlobalKey> _keys = {};
   ui.FragmentShader? _shader;
   _Turn? _turn;
+  Offset? _pendingStart;
   late final AnimationController _settle = AnimationController(vsync: this);
   Size _size = Size.zero;
 
@@ -316,28 +317,47 @@ class _PageCurlViewState extends State<PageCurlView>
         ..touchAtDragStart = turn.touch;
       return;
     }
-    final forward = details.localPosition.dx > _size.width / 2;
-    if (forward ? !_hasNext : !_hasPrevious) return;
-    if (!_begin(forward: forward, y: details.localPosition.dy)) return;
-    _turn!
-      ..dragStart = details.localPosition
-      ..touchAtDragStart = _turn!.touch;
+    // Direction is decided by the drag itself (right-to-left = forward), not
+    // by which half of the page the finger started on.
+    _pendingStart = details.localPosition;
   }
 
   void _onPanUpdate(DragUpdateDetails details) {
-    final turn = _turn;
-    if (turn == null || _settle.isAnimating) return;
+    var turn = _turn;
+    if (turn == null) {
+      final start = _pendingStart;
+      if (start == null) return;
+      final delta = details.localPosition - start;
+      // Wait for a clearly horizontal drag so taps and long-presses still work.
+      if (delta.dx.abs() < 8 || delta.dx.abs() < delta.dy.abs()) return;
+      final forward = delta.dx < 0;
+      if (forward ? !_hasNext : !_hasPrevious) {
+        _pendingStart = null;
+        return;
+      }
+      if (!_begin(forward: forward, y: start.dy)) {
+        _pendingStart = null;
+        return;
+      }
+      _pendingStart = null;
+      turn = _turn!;
+      turn
+        ..dragStart = start
+        ..touchAtDragStart = turn.touch;
+    }
+    if (_settle.isAnimating) return;
     final delta = details.localPosition - turn.dragStart;
     // going forward the corner follows the finger; coming back the corner
     // starts off-screen, so it moves twice as fast to reach the finger.
     // dragSensitivity scales both so the page can feel heavier on touch.
     final scale = (turn.forward ? 1.0 : 2.0) * widget.dragSensitivity;
     setState(() {
-      turn.touch = turn.touchAtDragStart + Offset(delta.dx * scale, delta.dy);
+      turn!.touch = turn.touchAtDragStart + Offset(delta.dx * scale, delta.dy);
     });
   }
 
   void _onPanEnd(DragEndDetails details) {
+    _pendingStart = null;
     final turn = _turn;
     if (turn == null) return;
     final vx = details.velocity.pixelsPerSecond.dx;
@@ -523,6 +543,7 @@ class _PageCurlViewState extends State<PageCurlView>
           onPanUpdate: _onPanUpdate,
           onPanEnd: _onPanEnd,
           onPanCancel: () {
+            _pendingStart = null;
             final turn = _turn;
             if (turn != null && !_settle.isAnimating) {
               _settleTo(turn, complete: false);
