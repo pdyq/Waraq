@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show ValueListenable, defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -58,6 +59,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   double? _pinchStartSpan;
   bool _pinchTriggered = false;
   bool _pinchActive = false;
+  final ValueNotifier<bool> _pinchLock = ValueNotifier<bool>(false);
   int? _pinchStartPage;
   bool _systemUiHidden = false;
 
@@ -71,6 +73,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   void dispose() {
     _followSeq++;
     _controller?.dispose();
+    _pinchLock.dispose();
     _applySystemUi(false);
     super.dispose();
   }
@@ -105,7 +108,9 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
           ref.read(rangePickProvider) == null;
       if (canPinch) {
         _pinchStartPage = reader.page;
-        setState(() => _pinchActive = true);
+        _pinchActive = true;
+        // Stop the PageView from sliding under the two fingers while pinching.
+        _pinchLock.value = true;
       }
     }
   }
@@ -143,14 +148,16 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     _pinchStartSpan = null;
     _pinchTriggered = false;
     if (!_pinchActive) return;
+    _pinchActive = false;
+    _pinchLock.value = false;
     final saved = _pinchStartPage;
-    if (saved != null) {
-      // Two-finger movement can nudge the PageView; snap back to the page we
-      // were on when the pinch began.
+    _pinchStartPage = null;
+    final controller = _controller;
+    if (saved == null || controller == null || !controller.hasClients) return;
+    if (controller.page?.round() != _indexOf(saved)) {
+      // Safety net: if anything still nudged the PageView, put it back.
       _jumpToPageInstant(saved);
     }
-    _pinchStartPage = null;
-    if (mounted) setState(() => _pinchActive = false);
   }
 
   void _onHighlightTap(AyahHit hit, int page) {
@@ -546,7 +553,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                               reverse: true,
                               physics: reader.highlightMode
                                   ? const NeverScrollableScrollPhysics()
-                                  : null,
+                                  : _PinchLockPhysics(lock: _pinchLock),
                               itemCount: spreadMode
                                   ? spreadCount()
                                   : kMadaniPageCount,
@@ -1145,5 +1152,24 @@ class _HighlightSaveButton extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+
+/// Locks user scrolling while a two-finger pinch is in progress so the mushaf
+/// under the fingers stays still.
+class _PinchLockPhysics extends ScrollPhysics {
+  const _PinchLockPhysics({required this.lock, super.parent});
+
+  final ValueListenable<bool> lock;
+
+  @override
+  _PinchLockPhysics applyTo(ScrollPhysics? ancestor) {
+    return _PinchLockPhysics(lock: lock, parent: buildParent(ancestor));
+  }
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    return lock.value ? 0.0 : super.applyPhysicsToUserOffset(position, offset);
   }
 }
