@@ -175,7 +175,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
         _Group(
-          header: _Header(l10n.general),
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
@@ -535,7 +534,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
         _Section(
-          title: l10n.general,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1661,9 +1659,9 @@ class _EditionDropdown extends ConsumerWidget {
 }
 
 class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.child});
+  const _Section({this.title, required this.child});
 
-  final String title;
+  final String? title;
   final Widget child;
 
   @override
@@ -1673,13 +1671,15 @@ class _Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            title,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  letterSpacing: 0.2,
-                ),
-          ),
-          const SizedBox(height: 10),
+          if (title != null) ...[
+            Text(
+              title!,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    letterSpacing: 0.2,
+                  ),
+            ),
+            const SizedBox(height: 10),
+          ],
           child,
           const SizedBox(height: 6),
           const Divider(height: 1),
