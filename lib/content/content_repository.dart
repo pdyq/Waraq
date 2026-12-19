@@ -17,10 +17,14 @@ class ContentRepository {
   Future<AyahContent> ayah(
     String key, {
     required int translationEdition,
+    int? secondTranslationEdition,
     required int tafsirEdition,
     String language = 'en',
     bool allowNetwork = true,
   }) async {
+    final second = secondTranslationEdition == translationEdition
+        ? null
+        : secondTranslationEdition;
     final cached = cachedAyah(
       key,
       translationEdition: translationEdition,
@@ -29,6 +33,8 @@ class ContentRepository {
     );
     final complete = cached.translations
             .any((item) => item.edition == translationEdition) &&
+        (second == null ||
+            cached.translations.any((item) => item.edition == second)) &&
         cached.tafsir != null &&
         cached.tafsir!.groupFrom != null &&
         cached.tafsir!.groupTo != null &&
@@ -44,6 +50,20 @@ class ContentRepository {
         language: language,
       );
       _store(fresh, language: language);
+      if (second != null &&
+          !cached.translations.any((item) => item.edition == second)) {
+        try {
+          final extra = await client.ayah(
+            key,
+            translationEdition: second,
+            tafsirEdition: tafsirEdition,
+            language: language,
+          );
+          _store(extra, language: language);
+        } on Object {
+          // The primary translation is still usable if the second fetch fails.
+        }
+      }
       return cachedAyah(
         key,
         translationEdition: translationEdition,

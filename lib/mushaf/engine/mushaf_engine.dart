@@ -48,14 +48,42 @@ class MushafViewSpec {
 
 @immutable
 class AyahHit {
-  const AyahHit({required this.ayah, this.wordIndex, this.bounds});
+  const AyahHit({
+    required this.ayah,
+    this.wordIndex,
+    this.ayahWord,
+    this.bounds,
+  });
 
   final AyahRef ayah;
+
+  /// Page-local word index from QVP's hit result.
   final int? wordIndex;
+
+  /// 1-based word position inside the ayah (used for highlights).
+  final int? ayahWord;
   final Rect? bounds;
 
   @override
-  String toString() => 'AyahHit(${ayah.key}, word: $wordIndex)';
+  String toString() => 'AyahHit(${ayah.key}, word: $ayahWord)';
+}
+
+/// One persisted user highlight span to draw on a page.
+@immutable
+class MushafUserHighlight {
+  const MushafUserHighlight({
+    required this.id,
+    required this.ayah,
+    required this.startWord,
+    required this.endWord,
+    required this.bandHex,
+  });
+
+  final int id;
+  final AyahRef ayah;
+  final int startWord;
+  final int endWord;
+  final String bandHex;
 }
 
 typedef AyahHitCallback = void Function(AyahHit hit);
@@ -70,6 +98,11 @@ abstract class MushafPageHandle {
     AyahHitCallback? onAyahLongPress,
     AyahHitCallback? onAyahTap,
     VoidCallback? onTap,
+    bool highlightMode = false,
+    AyahHitCallback? onHighlightTap,
+    AyahHitCallback? onHighlightDragStart,
+    AyahHitCallback? onHighlightDragUpdate,
+    VoidCallback? onHighlightDragEnd,
   });
 
   AyahHit? hitTest(Offset localPosition);
@@ -86,6 +119,10 @@ abstract class MushafPageHandle {
   bool containsWord(AyahRef ayah, int word);
 
   void clearHighlights();
+
+  /// Persistent user highlights (bands behind words). These are kept separate
+  /// from the transient reading/playback highlight.
+  void setUserHighlights(List<MushafUserHighlight> highlights);
 
   /// Colours the page's words from QF per-word tajweed mark-up. [ruleColors]
   /// maps [tajweedRuleGroup] names to colours for the active paper palette.

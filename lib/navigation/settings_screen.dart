@@ -16,11 +16,11 @@ import '../app/edition_select.dart';
 import '../app/glass.dart';
 import '../app/providers.dart';
 import '../app/theme.dart';
-import '../audio/download_manager.dart';
 import '../content/edition_picker.dart';
 import '../content/models.dart';
 import '../content/sync_service.dart';
 import '../data/settings.dart';
+import '../data/storage_usage.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/locale_names.dart';
 
@@ -39,29 +39,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final settings = ref.watch(settingsProvider);
-    final downloads = ref.watch(downloadsProvider);
     final reciters = ref.watch(recitersProvider);
     final reachable = ref.watch(contentReachableProvider);
+    ref.listen(downloadsProvider, (_, __) => ref.invalidate(storageUsageProvider));
+    ref.listen(highlightsProvider, (_, __) => ref.invalidate(storageUsageProvider));
 
     return AdaptiveScaffold(
       title: l10n.settings,
       body: useCupertino
-          ? _cupertinoBody(context, l10n, settings, downloads, reachable)
-          : _materialBody(
-              context, l10n, settings, downloads, reciters, reachable),
+          ? _cupertinoBody(context, l10n, settings, reachable)
+          : _materialBody(context, l10n, settings, reciters, reachable),
     );
   }
 
   void _showGestures() {
-    ref.read(gestureGuideProvider.notifier).start();
-    Navigator.of(context).maybePop();
+    context.push('/gesture-guide');
   }
 
   Widget _cupertinoBody(
     BuildContext context,
     AppLocalizations l10n,
     WaraqSettings settings,
-    AsyncValue<List<DownloadRecord>> downloads,
     AsyncValue<bool> reachable,
   ) {
     return ListView(
@@ -193,6 +191,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   .setAllowStretching(!settings.allowStretching),
             ),
             CupertinoListTile(
+              leading: const _IconTile(AppIcons.keepScreenOn),
+              padding: _kRowPadding,
+              title: Text(l10n.keepScreenOn),
+              subtitle: Text(l10n.keepScreenOnHint),
+              trailing: AdaptiveSwitch(
+                value: settings.keepScreenOn,
+                onChanged: (value) => ref
+                    .read(settingsProvider.notifier)
+                    .setKeepScreenOn(value),
+              ),
+              onTap: () => ref
+                  .read(settingsProvider.notifier)
+                  .setKeepScreenOn(!settings.keepScreenOn),
+            ),
+            CupertinoListTile(
               leading: const _IconTile(AppIcons.palette),
               padding: _kRowPadding,
               title: Text(l10n.colourGuide),
@@ -229,6 +242,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onChanged: (id) => ref
                   .read(settingsProvider.notifier)
                   .setTranslationEdition(id),
+            ),
+            CupertinoListTile(
+              leading: const _IconTile(AppIcons.compare),
+              padding: _kRowPadding,
+              title: Text(l10n.secondTranslation),
+              trailing: SizedBox(
+                width: 156,
+                child: const _SecondTranslationMenu(),
+              ),
             ),
             _CupertinoEditionTile(
               kind: 'tafsir',
@@ -296,7 +318,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               padding: _kRowPadding,
               title: Text(l10n.storage),
               trailing: Text(
-                _storageLabel(downloads),
+                _storageLabel(),
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
@@ -331,7 +353,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     BuildContext context,
     AppLocalizations l10n,
     WaraqSettings settings,
-    AsyncValue<List<DownloadRecord>> downloads,
     AsyncValue<List<Reciter>> reciters,
     AsyncValue<bool> reachable,
   ) {
@@ -404,6 +425,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     .read(settingsProvider.notifier)
                     .setAllowStretching(value),
               ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.keepScreenOn),
+                subtitle: Text(l10n.keepScreenOnHint),
+                value: settings.keepScreenOn,
+                onChanged: (value) => ref
+                    .read(settingsProvider.notifier)
+                    .setKeepScreenOn(value),
+              ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(AppIcons.palette),
@@ -435,6 +465,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 .read(settingsProvider.notifier)
                 .setTranslationEdition(id),
           ),
+        ),
+        _Section(
+          title: l10n.secondTranslation,
+          child: const _SecondTranslationMenu(),
         ),
         _Section(
           title: l10n.tafsir,
@@ -535,7 +569,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                _storageLabel(downloads),
+                _storageLabel(),
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 6),
@@ -645,12 +679,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return MaterialLocalizations.of(context).formatShortDate(last);
   }
 
-  String _storageLabel(AsyncValue<List<DownloadRecord>> downloads) {
-    final records = downloads.valueOrNull;
-    if (records == null) return '—';
-    final ready = records.where((r) => r.isReady).toList(growable: false);
-    final bytes = ready.fold<int>(0, (sum, record) => sum + record.bytes);
-    return '${ready.length} · ${_formatBytes(bytes)}';
+  String _storageLabel() {
+    final usage = ref.watch(storageUsageProvider);
+    return usage.when(
+      data: formatStorageBytes,
+      loading: () => '—',
+      error: (error, stack) => '—',
+    );
   }
 
   Future<void> _sync() async {
@@ -663,11 +698,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     });
   }
 
-  String _formatBytes(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
 }
 
 class _Header extends StatelessWidget {
@@ -1133,6 +1163,32 @@ class _ChoiceSheetState<T> extends State<_ChoiceSheet<T>> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SecondTranslationMenu extends ConsumerWidget {
+  const _SecondTranslationMenu();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final settings = ref.watch(settingsProvider);
+    final editions = ref.watch(editionsProvider('translation')).valueOrNull ?? const <Edition>[];
+    final list = sortedEditions(editions);
+    final ids = <int>[
+      0,
+      for (final edition in list)
+        if (edition.id != settings.translationEdition) edition.id,
+    ];
+    final current = settings.secondTranslationEdition ?? 0;
+    return AdaptiveMenuField<int>(
+      value: ids.contains(current) ? current : 0,
+      items: ids,
+      labelOf: (id) => id == 0 ? l10n.none : (editionById(list, id)?.name ?? '—'),
+      onChanged: (id) => ref
+          .read(settingsProvider.notifier)
+          .setSecondTranslationEdition(id == 0 ? null : id),
     );
   }
 }

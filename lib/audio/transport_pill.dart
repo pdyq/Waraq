@@ -52,7 +52,6 @@ class TransportPill extends ConsumerWidget {
           child: InkWell(
             onLongPress: () {
               HapticFeedback.mediumImpact();
-              ref.read(gestureGuideProvider.notifier).reportPlayerOpened();
               showPlayerSheet(
                 context,
                 chapter: state.chapter ?? chapter,

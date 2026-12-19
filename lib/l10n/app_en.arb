@@ -236,5 +236,78 @@
         "type": "int"
       }
     }
-  }
+  },
+  "gestureGuideTitle": "How to read",
+  "gestureGuideSkip": "Skip",
+  "gestureGuideNext": "Next",
+  "gestureGuideDone": "Done",
+  "guideSwipe": "Turn the page",
+  "guideSwipeDetail": "Swipe left to move forward and right to go back.",
+  "guidePinch": "Go fullscreen",
+  "guidePinchDetail": "With the controls hidden, pinch out to enter immersive reading and pinch in to exit.",
+  "guideListen": "Listen and follow",
+  "guideListenDetail": "Long-press the player at the bottom to open it and follow the recitation on the page.",
+  "keepScreenOn": "Keep screen on",
+  "keepScreenOnHint": "Prevent the screen from sleeping while reading.",
+  "secondTranslation": "Second translation",
+  "none": "None",
+  "secondTranslationUnavailable": "Second translation isn’t available offline.",
+  "highlight": "Highlight",
+  "highlightsTab": "Highlights",
+  "highlightOptions": "Highlight options",
+  "highlightColour": "Highlight colour",
+  "highlightYellow": "Yellow",
+  "highlightRed": "Red",
+  "highlightBlue": "Blue",
+  "highlightHint": "Tap a word, or hold and drag for several.",
+  "highlightExit": "Exit highlight mode",
+  "highlightRemovePage": "Remove all highlights on this page",
+  "highlightRemovePages": "Remove all highlights on pages {pages}",
+  "@highlightRemovePages": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "highlightRemoveTitle": "Remove highlights?",
+  "highlightRemoveBodyOne": "Remove {count} highlight from the page{spread}?",
+  "highlightRemoveBodyMany": "Remove {count} highlights from the page{spread}?",
+  "@highlightRemoveBodyOne": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "spread": {
+        "type": "String"
+      }
+    }
+  },
+  "@highlightRemoveBodyMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "spread": {
+        "type": "String"
+      }
+    }
+  },
+  "highlightSpreadSuffix": "s shown",
+  "highlightPageSuffix": " shown",
+  "highlightRemoved": "Highlights removed",
+  "highlightRemovedOne": "Highlight removed",
+  "noHighlights": "No highlights yet.",
+  "noHighlightsBody": "Open the pen from the reader and tap or drag across words to start.",
+  "deleteHighlightTitle": "Delete highlight?",
+  "replayRepeat": "Repeat",
+  "repeatOff": "Off",
+  "repeatAyah": "Repeat ayah",
+  "repeatRange": "Repeat range",
+  "repeatTimes": "Times",
+  "repeatInfinite": "∞",
+  "playbackSpeed": "Playback speed",
+  "hideText": "Hide text while listening",
+  "hideTextHint": "Hold the page to peek.",
+  "peekHint": "Hold to peek"
 }

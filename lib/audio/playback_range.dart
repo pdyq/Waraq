@@ -13,6 +13,7 @@ class PlaybackRange {
     required this.toSurah,
     required this.toAyah,
     this.repeat = false,
+    this.repeatCount,
   });
 
   final int fromSurah;
@@ -21,6 +22,27 @@ class PlaybackRange {
   final int toAyah;
   final bool repeat;
 
+  /// How many passes to play when [repeat] is true. Null means repeat forever.
+  final int? repeatCount;
+
+  /// Whether another pass should run after [completedPasses] passes.
+  bool shouldRepeatAgain(int completedPasses) {
+    if (!repeat) return false;
+    final limit = repeatCount;
+    return limit == null || limit <= 0 || completedPasses < limit;
+  }
+
+  PlaybackRange copyWith({bool? repeat, int? repeatCount, bool clearRepeatCount = false}) {
+    return PlaybackRange(
+      fromSurah: fromSurah,
+      fromAyah: fromAyah,
+      toSurah: toSurah,
+      toAyah: toAyah,
+      repeat: repeat ?? this.repeat,
+      repeatCount: clearRepeatCount ? null : (repeatCount ?? this.repeatCount),
+    );
+  }
+
   /// Sets the start and moves the end to the last ayah of the same surah.
   PlaybackRange withStart(int surah, int ayah) => PlaybackRange(
         fromSurah: surah,
@@ -28,6 +50,7 @@ class PlaybackRange {
         toSurah: surah,
         toAyah: surahMeta(surah).ayahs,
         repeat: repeat,
+        repeatCount: repeatCount,
       );
 
   PlaybackRange withEnd(int surah, int ayah) => PlaybackRange(
@@ -36,6 +59,7 @@ class PlaybackRange {
         toSurah: surah,
         toAyah: ayah,
         repeat: repeat,
+        repeatCount: repeatCount,
       );
 
   bool get isValid =>
@@ -56,15 +80,16 @@ class PlaybackRange {
       other.fromAyah == fromAyah &&
       other.toSurah == toSurah &&
       other.toAyah == toAyah &&
-      other.repeat == repeat;
+      other.repeat == repeat &&
+      other.repeatCount == repeatCount;
 
   @override
   int get hashCode =>
-      Object.hash(fromSurah, fromAyah, toSurah, toAyah, repeat);
+      Object.hash(fromSurah, fromAyah, toSurah, toAyah, repeat, repeatCount);
 
   @override
   String toString() =>
-      '$fromSurah:$fromAyah-$toSurah:$toAyah${repeat ? ' repeat' : ''}';
+      '$fromSurah:$fromAyah-$toSurah:$toAyah${repeat ? ' repeat${repeatCount ?? ''}' : ''}';
 }
 
 /// Which end of the range a mushaf tap is meant to set.

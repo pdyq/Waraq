@@ -54,6 +54,12 @@ class _PlayerSheetState extends ConsumerState<PlayerSheet> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(audioControllerProvider).setSpeed(
+            ref.read(settingsProvider).playbackSpeed,
+          );
+    });
     if (widget.initialRangeOpen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _openRange();
@@ -209,6 +215,8 @@ class _PlayerSheetState extends ConsumerState<PlayerSheet> {
             ),
             const SizedBox(height: 8),
             _disclosure(l10n: l10n, theme: theme, state: state),
+            const SizedBox(height: 8),
+            _HifzPanel(state: state, chapter: chapter, initialAyah: widget.initialAyah),
           ],
         );
       },
@@ -315,6 +323,147 @@ class _PlayerSheetState extends ConsumerState<PlayerSheet> {
     final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
     final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
     return '$minutes:$seconds';
+  }
+}
+
+
+class _HifzPanel extends ConsumerWidget {
+  const _HifzPanel({
+    required this.state,
+    required this.chapter,
+    this.initialAyah,
+  });
+
+  final PlaybackSnapshot state;
+  final int chapter;
+  final int? initialAyah;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final settings = ref.watch(settingsProvider);
+    final controller = ref.read(audioControllerProvider);
+    final hasRecord = state.chapter != null;
+    final range = state.range;
+    final singleAyahRange = range != null &&
+        range.fromSurah == range.toSurah &&
+        range.fromAyah == range.toAyah;
+    final repeating = range != null && range.repeat;
+    final mode = !repeating
+        ? 'off'
+        : (singleAyahRange ? 'ayah' : 'range');
+    final times = repeating ? range.repeatCount : 3;
+    final canRepeatRange = repeating && !singleAyahRange;
+
+    Widget chip(String label, bool selected, VoidCallback? onTap) {
+      return ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        onSelected: onTap == null ? null : (_) => onTap(),
+        visualDensity: VisualDensity.compact,
+        labelStyle: const TextStyle(fontSize: 12.5),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(l10n.replayRepeat, style: theme.textTheme.titleSmall),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              chip(l10n.repeatOff, mode == 'off', hasRecord
+                  ? () => controller.clearRepeat()
+                  : null),
+              chip(l10n.repeatAyah, mode == 'ayah', hasRecord
+                  ? () => controller.repeatAyah(times: times)
+                  : null),
+              chip(
+                l10n.repeatRange,
+                mode == 'range',
+                canRepeatRange || (!repeating && range != null && !(range.fromSurah == range.toSurah && range.fromAyah == range.toAyah))
+                    ? () => controller.repeatRange(times: times)
+                    : null,
+              ),
+            ],
+          ),
+          if (mode != 'off') ...[
+            const SizedBox(height: 8),
+            Text(l10n.repeatTimes,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                )),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                for (final option in <int?>[1, 3, 5, 10, null])
+                  chip(
+                    option?.toString() ?? l10n.repeatInfinite,
+                    times == option,
+                    () {
+                      if (mode == 'ayah') {
+                        controller.repeatAyah(times: option);
+                      } else {
+                        controller.repeatRange(times: option);
+                      }
+                    },
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(l10n.playbackSpeed,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              )),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final speed in const [0.75, 1.0, 1.25, 1.5])
+                chip(
+                  '${speed == 1.0 ? '1' : speed.toString()}×',
+                  (settings.playbackSpeed - speed).abs() < 0.01,
+                  () {
+                    controller.setSpeed(speed);
+                    ref
+                        .read(settingsProvider.notifier)
+                        .setPlaybackSpeed(speed);
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            secondary: Icon(
+              ref.watch(hideTextWhilePlayingProvider)
+                  ? AppIcons.visibilityOff
+                  : AppIcons.visibility,
+            ),
+            title: Text(l10n.hideText, style: theme.textTheme.bodyMedium),
+            subtitle: Text(l10n.hideTextHint, style: theme.textTheme.bodySmall),
+            value: ref.watch(hideTextWhilePlayingProvider),
+            onChanged: (value) => ref
+                .read(hideTextWhilePlayingProvider.notifier)
+                .state = value,
+          ),
+        ],
+      ),
+    );
   }
 }
 

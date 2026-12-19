@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../data/settings.dart';
 import '../l10n/app_localizations.dart';
@@ -23,6 +24,7 @@ class WaraqApp extends ConsumerStatefulWidget {
 class _WaraqAppState extends ConsumerState<WaraqApp>
     with WidgetsBindingObserver {
   DateTime? _lastAutoSyncAttempt;
+  bool _wakelock = false;
 
   @override
   void initState() {
@@ -40,9 +42,20 @@ class _WaraqAppState extends ConsumerState<WaraqApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _applyWakelock(ref.read(settingsProvider).keepScreenOn);
       _refreshAccent();
       _autoSync();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      _applyWakelock(false);
     }
+  }
+
+  void _applyWakelock(bool enabled) {
+    if (_wakelock == enabled) return;
+    _wakelock = enabled;
+    unawaited(WakelockPlus.toggle(enable: enabled).catchError((Object _) {}));
   }
 
   void _autoSync() {
@@ -78,6 +91,7 @@ class _WaraqAppState extends ConsumerState<WaraqApp>
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
+    _applyWakelock(settings.keepScreenOn);
     final router = ref.watch(routerProvider);
     // The mushaf paper theme drives the whole app's brightness. We don't follow
     // the system light/dark setting: paper and sepia read as light, night reads

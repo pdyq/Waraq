@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,6 +6,7 @@ import '../../app/providers.dart';
 import '../../ayah/tajweed_colors.dart';
 import '../../app/theme.dart';
 import '../../core/refs.dart';
+import '../../data/highlights.dart';
 import '../../l10n/app_localizations.dart';
 import '../engine/mushaf_engine.dart';
 
@@ -20,6 +21,12 @@ class MushafPageSlot extends ConsumerWidget {
     required this.onAyahLongPress,
     this.onAyahTap,
     this.activeAyah,
+    this.highlights = const [],
+    this.highlightMode = false,
+    this.onHighlightTap,
+    this.onHighlightDragStart,
+    this.onHighlightDragUpdate,
+    this.onHighlightDragEnd,
   });
 
   final int page;
@@ -30,6 +37,12 @@ class MushafPageSlot extends ConsumerWidget {
   final ValueChanged<AyahHit> onAyahLongPress;
   final ValueChanged<AyahHit>? onAyahTap;
   final AyahRef? activeAyah;
+  final List<HighlightSpan> highlights;
+  final bool highlightMode;
+  final ValueChanged<AyahHit>? onHighlightTap;
+  final ValueChanged<AyahHit>? onHighlightDragStart;
+  final ValueChanged<AyahHit>? onHighlightDragUpdate;
+  final VoidCallback? onHighlightDragEnd;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -60,6 +73,12 @@ class MushafPageSlot extends ConsumerWidget {
         onTap: onTap,
         onAyahLongPress: onAyahLongPress,
         onAyahTap: onAyahTap,
+        highlights: highlights,
+        highlightMode: highlightMode,
+        onHighlightTap: onHighlightTap,
+        onHighlightDragStart: onHighlightDragStart,
+        onHighlightDragUpdate: onHighlightDragUpdate,
+        onHighlightDragEnd: onHighlightDragEnd,
       ),
     );
   }
@@ -78,6 +97,12 @@ class _PageBody extends StatefulWidget {
     required this.onTap,
     required this.onAyahLongPress,
     this.onAyahTap,
+    this.highlights = const [],
+    this.highlightMode = false,
+    this.onHighlightTap,
+    this.onHighlightDragStart,
+    this.onHighlightDragUpdate,
+    this.onHighlightDragEnd,
   });
 
   final MushafPageHandle handle;
@@ -91,6 +116,12 @@ class _PageBody extends StatefulWidget {
   final VoidCallback onTap;
   final ValueChanged<AyahHit> onAyahLongPress;
   final ValueChanged<AyahHit>? onAyahTap;
+  final List<HighlightSpan> highlights;
+  final bool highlightMode;
+  final ValueChanged<AyahHit>? onHighlightTap;
+  final ValueChanged<AyahHit>? onHighlightDragStart;
+  final ValueChanged<AyahHit>? onHighlightDragUpdate;
+  final VoidCallback? onHighlightDragEnd;
 
   @override
   State<_PageBody> createState() => _PageBodyState();
@@ -99,12 +130,14 @@ class _PageBody extends StatefulWidget {
 class _PageBodyState extends State<_PageBody> {
   Map<String, String>? _appliedMarkup;
   Map<String, Color>? _appliedColors;
+  List<Object?>? _appliedHighlights;
 
   @override
   void initState() {
     super.initState();
     _syncHighlight();
     _syncTajweed();
+    _syncUserHighlights();
   }
 
   @override
@@ -124,6 +157,32 @@ class _PageBodyState extends State<_PageBody> {
         oldWidget.handle != widget.handle) {
       _syncTajweed();
     }
+    if (oldWidget.highlights != widget.highlights ||
+        oldWidget.handle != widget.handle) {
+      _syncUserHighlights();
+    }
+  }
+
+  void _syncUserHighlights() {
+    final signature = <Object?>[
+      for (final highlight in widget.highlights)
+        (highlight.id, highlight.startWord, highlight.endWord, highlight.color),
+    ];
+    if (_appliedHighlights != null &&
+        listEquals(_appliedHighlights, signature)) {
+      return;
+    }
+    widget.handle.setUserHighlights([
+      for (final highlight in widget.highlights)
+        MushafUserHighlight(
+          id: highlight.id,
+          ayah: AyahRef(highlight.surah, highlight.ayah),
+          startWord: highlight.startWord,
+          endWord: highlight.endWord,
+          bandHex: highlight.color.bandHex,
+        ),
+    ]);
+    _appliedHighlights = signature;
   }
 
   void _syncTajweed() {
@@ -210,6 +269,11 @@ class _PageBodyState extends State<_PageBody> {
                 onTap: widget.onTap,
                 onAyahLongPress: widget.onAyahLongPress,
                 onAyahTap: widget.onAyahTap,
+                highlightMode: widget.highlightMode,
+                onHighlightTap: widget.onHighlightTap,
+                onHighlightDragStart: widget.onHighlightDragStart,
+                onHighlightDragUpdate: widget.onHighlightDragUpdate,
+                onHighlightDragEnd: widget.onHighlightDragEnd,
               ),
             ),
             numberBadge,

@@ -64,4 +64,15 @@ abstract final class AppIcons {
   static const IconData notes = Icons.sticky_note_2_outlined;
   static const IconData feedback = Icons.feedback_outlined;
   static const IconData link = Icons.open_in_new_rounded;
+  static const IconData highlight = Icons.border_color_rounded;
+  static const IconData arrowBack = Icons.arrow_back_rounded;
+  static const IconData arrowForward = Icons.arrow_forward_rounded;
+  static const IconData visibility = Icons.visibility_outlined;
+  static const IconData visibilityOff = Icons.visibility_off_outlined;
+  static const IconData repeat = Icons.repeat_rounded;
+  static const IconData repeatOne = Icons.repeat_one_rounded;
+  static const IconData speed = Icons.speed_rounded;
+  static const IconData keepScreenOn = Icons.brightness_high_rounded;
+  static const IconData compare = Icons.compare_arrows_rounded;
+  static const IconData gesture = Icons.gesture_rounded;
 }

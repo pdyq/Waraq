@@ -217,6 +217,8 @@ class AudioController {
   int? _rangeEndMs;
   bool _handlingEnd = false;
   bool _rangeCompleted = false;
+  int _repeatsDone = 0;
+  double _speed = 1.0;
   int _loadSeq = 0;
   bool _loading = false;
   bool _seeking = false;
@@ -254,6 +256,7 @@ class AudioController {
     _range = range;
     _handlingEnd = false;
     _rangeCompleted = false;
+    _repeatsDone = 0;
     _timeline = ChapterTimeline(const []);
     _rangeEndMs = null;
     try {
@@ -272,6 +275,8 @@ class AudioController {
       if (seq != _loadSeq) return;
       final timeline = ChapterTimeline(audio.segments);
       await handler.player.setUrl(audio.url);
+      if (seq != _loadSeq) return;
+      await handler.player.setSpeed(_speed);
       if (seq != _loadSeq) return;
       _timeline = timeline;
       _rangeEndMs = range != null &&
@@ -371,6 +376,7 @@ class AudioController {
     _rangeEndMs = null;
     _handlingEnd = false;
     _rangeCompleted = false;
+    _repeatsDone = 0;
     _timeline = ChapterTimeline(const []);
     try {
       await handler.player.stop();
@@ -537,13 +543,65 @@ class AudioController {
     _rangeEndMs = null;
     _handlingEnd = false;
     _rangeCompleted = false;
+    _repeatsDone = 0;
     _timeline = ChapterTimeline(const []);
     await handler.player.stop();
     handler.resetState();
     _emit(const PlaybackSnapshot());
   }
 
-  Future<void> setSpeed(double speed) => handler.player.setSpeed(speed);
+  Future<void> setSpeed(double speed) async {
+    _speed = speed;
+    await handler.player.setSpeed(speed);
+  }
+
+  /// Starts repeating the current ayah [times] times (null = forever).
+  Future<void> repeatAyah({int? times}) async {
+    final state = _snapshot;
+    final chapter = state.chapter;
+    final reciter = state.reciter;
+    if (chapter == null || reciter == null) return;
+    final ayah = state.cursor?.ayah ?? 1;
+    await playChapter(
+      chapter,
+      reciter: reciter,
+      startAyah: ayah,
+      range: PlaybackRange(
+        fromSurah: chapter,
+        fromAyah: ayah,
+        toSurah: chapter,
+        toAyah: ayah,
+        repeat: true,
+        repeatCount: times,
+      ),
+      autoplay: true,
+    );
+  }
+
+  /// Repeats the active range [times] times (null = forever).
+  Future<void> repeatRange({int? times}) async {
+    final state = _snapshot;
+    final range = _range;
+    final reciter = state.reciter;
+    if (range == null || reciter == null) return;
+    await playChapter(
+      range.fromSurah,
+      reciter: reciter,
+      startAyah: range.fromAyah,
+      range: range.copyWith(repeat: true, repeatCount: times, clearRepeatCount: times == null),
+      autoplay: true,
+    );
+  }
+
+  /// Stops repeating; playback continues normally from the current position.
+  void clearRepeat() {
+    if (_range == null && _snapshot.range == null) return;
+    _range = null;
+    _rangeEndMs = null;
+    _rangeCompleted = false;
+    _repeatsDone = 0;
+    _emit(_snapshot.copyWith(clearRange: true));
+  }
 
   void _onPosition(Duration position) {
     if (_snapshot.chapter == null || _loading || _seeking) return;
@@ -580,7 +638,11 @@ class AudioController {
       final range = _range;
       final reciter = _snapshot.reciter;
       final chapter = _snapshot.chapter;
-      if (range != null && range.repeat && reciter != null) {
+      if (range != null &&
+          range.repeat &&
+          reciter != null &&
+          range.shouldRepeatAgain(_repeatsDone + 1)) {
+        _repeatsDone++;
         if (chapter == range.fromSurah) {
           await handler.player.seek(
             Duration(milliseconds: _timeline.segmentStartFor(range.fromAyah)),
@@ -634,7 +696,8 @@ class AudioController {
       );
       return;
     }
-    if (range.repeat) {
+    if (range.repeat && range.shouldRepeatAgain(_repeatsDone + 1)) {
+      _repeatsDone++;
       await _playAdvance(
         range.fromSurah,
         reciter,
@@ -643,6 +706,7 @@ class AudioController {
       );
     } else {
       _rangeCompleted = true;
+      if (range.repeat) await handler.player.pause();
     }
   }
 

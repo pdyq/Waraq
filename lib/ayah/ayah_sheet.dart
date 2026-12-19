@@ -12,8 +12,8 @@ import '../app/app_icons.dart';
 import '../app/edition_select.dart';
 import '../app/labels.dart';
 import '../app/providers.dart';
-import '../mushaf/widgets/gesture_hint.dart';
 import '../app/theme.dart';
+import '../content/edition_picker.dart';
 import '../content/grammar.dart';
 import '../content/models.dart';
 import '../content/plain_text.dart';
@@ -84,6 +84,7 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
       final content = await repository.ayah(
         key,
         translationEdition: settings.translationEdition,
+        secondTranslationEdition: settings.secondTranslationEdition,
         tafsirEdition: settings.tafsirEditionFor(settings.uiLanguage),
         language: settings.wordsLanguage,
       );
@@ -115,6 +116,7 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
             .ayah(
               key,
               translationEdition: settings.translationEdition,
+              secondTranslationEdition: settings.secondTranslationEdition,
               tafsirEdition: settings.tafsirEditionFor(settings.uiLanguage),
               language: settings.wordsLanguage,
             )
@@ -149,6 +151,7 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
       content = await repository.ayah(
         target.key,
         translationEdition: settings.translationEdition,
+        secondTranslationEdition: settings.secondTranslationEdition,
         tafsirEdition: settings.tafsirEditionFor(settings.uiLanguage),
         language: settings.wordsLanguage,
       );
@@ -244,12 +247,9 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final settings = ref.watch(settingsProvider);
-    final guide = ref.watch(gestureGuideProvider);
     final bookmarked = ref
         .watch(bookmarksProvider)
         .any((bookmark) => bookmark.key == _ayah.key);
-    final showWordsGuide =
-        guide.active && guide.step == GuideStep.words && !_words;
     final text = ref
         .watch(contentRepositoryProvider)
         .ayahText(_ayah.key);
@@ -262,7 +262,7 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
       content = KeyedSubtree(
         key: ValueKey('ayah-${_ayah.key}'),
         child: ListView(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, showWordsGuide ? 172 : 28),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
           children: _body(context, l10n, settings, text),
         ),
       );
@@ -295,42 +295,16 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
         ),
       ],
     );
-    Widget result = column;
-    if (showWordsGuide) {
-      final controller = ref.read(gestureGuideProvider.notifier);
-      result = Stack(
-        children: [
-          column,
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 12,
-            child: Center(
-              child: GestureGuideBubble(
-                icon: AppIcons.words,
-                title: l10n.guideWords,
-                detail: l10n.guideWordsDetail,
-                step: 5,
-                total: 5,
-                onNext: controller.next,
-                onSkip: controller.skip,
-              ),
-            ),
-          ),
-        ],
-      );
-    }
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onHorizontalDragUpdate: _onHorizontalDragUpdate,
       onHorizontalDragEnd: _onHorizontalDragEnd,
-      child: result,
+      child: column,
     );
   }
 
   void _toggleWords() {
     if (_content == null) return;
-    ref.read(gestureGuideProvider.notifier).reportWordsToggled();
     setState(() => _words = !_words);
   }
 
@@ -393,6 +367,20 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
     final translation = translations.isEmpty
         ? null
         : (selected.isEmpty ? translations.first : selected.first);
+    final secondEdition = settings.secondTranslationEdition;
+    final showSecond =
+        secondEdition != null && secondEdition != settings.translationEdition;
+    final secondTranslation = !showSecond
+        ? null
+        : translations
+            .where((item) => item.edition == secondEdition)
+            .firstOrNull;
+    final editions =
+        ref.watch(editionsProvider('translation')).valueOrNull ??
+            const <Edition>[];
+    final secondName = showSecond
+        ? editionById(editions, secondEdition)?.name ?? l10n.secondTranslation
+        : null;
     final tafsir = _content?.tafsir;
 
     return [
@@ -418,6 +406,34 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
         for (final note in translation.footNotes) ...[
           const SizedBox(height: 10),
           Text(note, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ],
+      if (showSecond) ...[
+        const SizedBox(height: 16),
+        Text(
+          secondName!,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                letterSpacing: 0.1,
+              ),
+        ),
+        const SizedBox(height: 6),
+        if (secondTranslation == null)
+          Text(
+            l10n.secondTranslationUnavailable,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          )
+        else ...[
+          SelectableText(
+            plainText(secondTranslation.text),
+            style: const TextStyle(fontSize: 16, height: 1.55),
+          ),
+          for (final note in secondTranslation.footNotes) ...[
+            const SizedBox(height: 10),
+            Text(note, style: Theme.of(context).textTheme.bodySmall),
+          ],
         ],
       ],
       const _Rule(),

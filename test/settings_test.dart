@@ -46,6 +46,10 @@ void main() {
         tajweedAyahView: false,
         allowStretching: false,
         autoSyncInterval: AutoSyncInterval.month,
+        keepScreenOn: true,
+        secondTranslationEdition: 85,
+        playbackSpeed: 1.25,
+        highlightColor: 'red',
       );
       final decoded = WaraqSettings.decode(original.encode());
       expect(decoded.alwaysShowPageNumber, isTrue);
@@ -62,6 +66,11 @@ void main() {
       expect(decoded.tajweedAyahView, isFalse);
       expect(decoded.allowStretching, isFalse);
       expect(decoded.autoSyncInterval, AutoSyncInterval.month);
+      expect(decoded.keepScreenOn, isTrue);
+      expect(decoded.secondTranslationEdition, 85);
+      expect(decoded.playbackSpeed, 1.25);
+      expect(decoded.highlightColor, 'red');
+      expect(original.withSecondTranslationEdition(null).secondTranslationEdition, isNull);
     });
 
     test('round trips the evening theme', () {

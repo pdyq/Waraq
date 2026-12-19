@@ -101,4 +101,38 @@ void main() {
     expect(compareAyahPositions(2, 1, 2, 2), lessThan(0));
     expect(compareAyahPositions(2, 2, 2, 2), 0);
   });
+
+  test('repeatCount bounds passes and null repeats forever', () {
+    const finite = PlaybackRange(
+      fromSurah: 1,
+      fromAyah: 1,
+      toSurah: 1,
+      toAyah: 7,
+      repeat: true,
+      repeatCount: 3,
+    );
+    expect(finite.shouldRepeatAgain(0), isTrue);
+    expect(finite.shouldRepeatAgain(1), isTrue);
+    expect(finite.shouldRepeatAgain(2), isTrue);
+    expect(finite.shouldRepeatAgain(3), isFalse);
+    const endless = PlaybackRange(
+      fromSurah: 1,
+      fromAyah: 1,
+      toSurah: 1,
+      toAyah: 7,
+      repeat: true,
+    );
+    expect(endless.shouldRepeatAgain(999), isTrue);
+    const once = PlaybackRange(
+      fromSurah: 1,
+      fromAyah: 1,
+      toSurah: 1,
+      toAyah: 1,
+      repeat: true,
+      repeatCount: 1,
+    );
+    expect(once.shouldRepeatAgain(1), isFalse);
+    const off = PlaybackRange(fromSurah: 1, fromAyah: 1, toSurah: 1, toAyah: 1);
+    expect(off.shouldRepeatAgain(0), isFalse);
+  });
 }

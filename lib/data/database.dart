@@ -5,7 +5,7 @@ class WaraqDb {
 
   final Database db;
 
-  static const int schemaVersion = 7;
+  static const int schemaVersion = 8;
 
   static WaraqDb open(String path) {
     final db = sqlite3.open(path);
@@ -128,6 +128,18 @@ class WaraqDb {
           page INTEGER PRIMARY KEY,
           words TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS highlights (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          page INTEGER NOT NULL,
+          surah INTEGER NOT NULL,
+          ayah INTEGER NOT NULL,
+          start_word INTEGER NOT NULL,
+          end_word INTEGER NOT NULL,
+          color TEXT NOT NULL CHECK (color IN ('yellow', 'red', 'blue')),
+          created_at INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS highlights_page ON highlights(page);
+        CREATE INDEX IF NOT EXISTS highlights_ayah ON highlights(surah, ayah);
       ''');
       if (current == 1) {
         db.execute('ALTER TABLE words ADD COLUMN arabic TEXT;');

@@ -178,6 +178,7 @@ class _QvpPageHandle implements MushafPageHandle {
   final QvpPage page;
   final Map<String, String> qpcWords;
   final List<int> _highlights = [];
+  final List<int> _userHighlights = [];
   final List<int> _tajweedStyles = [];
   late final Map<String, int> _wordIndexByKey = {
     for (final word in page.words) word.wordKey: word.index,
@@ -311,6 +312,11 @@ class _QvpPageHandle implements MushafPageHandle {
     AyahHitCallback? onAyahLongPress,
     AyahHitCallback? onAyahTap,
     VoidCallback? onTap,
+    bool highlightMode = false,
+    AyahHitCallback? onHighlightTap,
+    AyahHitCallback? onHighlightDragStart,
+    AyahHitCallback? onHighlightDragUpdate,
+    VoidCallback? onHighlightDragEnd,
   }) {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -322,11 +328,26 @@ class _QvpPageHandle implements MushafPageHandle {
           behavior: HitTestBehavior.translucent,
           onLongPressStart: (details) {
             final hit = hitTest(details.localPosition);
-            if (hit != null) {
-              HapticFeedback.mediumImpact();
+            if (hit == null) return;
+            HapticFeedback.mediumImpact();
+            if (highlightMode) {
+              onHighlightDragStart?.call(hit);
+            } else {
               onAyahLongPress?.call(hit);
             }
           },
+          onLongPressMoveUpdate: highlightMode
+              ? (details) {
+                  final hit = hitTest(details.localPosition);
+                  if (hit != null) onHighlightDragUpdate?.call(hit);
+                }
+              : null,
+          onLongPressEnd: highlightMode
+              ? (_) => onHighlightDragEnd?.call()
+              : null,
+          onLongPressCancel: highlightMode
+              ? () => onHighlightDragEnd?.call()
+              : null,
           child: QvpPageView(
             page: page,
             controller: controller,
@@ -346,13 +367,21 @@ class _QvpPageHandle implements MushafPageHandle {
             onWordTap: (word, hit) {
               final ayahHit = _ayahHitOf(hit.wordKey, hit.word);
               if (ayahHit != null) {
-                onAyahTap?.call(ayahHit);
-              } else {
+                if (highlightMode) {
+                  onHighlightTap?.call(ayahHit);
+                } else {
+                  onAyahTap?.call(ayahHit);
+                }
+              } else if (!highlightMode) {
                 onTap?.call();
               }
             },
-            onDecorationTap: (decoration, hit) => onTap?.call(),
-            onEmptyTap: () => onTap?.call(),
+            onDecorationTap: (decoration, hit) {
+              if (!highlightMode) onTap?.call();
+            },
+            onEmptyTap: () {
+              if (!highlightMode) onTap?.call();
+            },
           ),
         );
         return ValueListenableBuilder<double>(
@@ -388,7 +417,13 @@ class _QvpPageHandle implements MushafPageHandle {
     if (wordKey == null) return null;
     final key = AyahRef.tryKey(_ayahKeyOf(wordKey));
     if (key == null) return null;
-    return AyahHit(ayah: AyahRef.parse(key), wordIndex: wordIndex);
+    final parts = wordKey.split(':');
+    final ayahWord = parts.length >= 3 ? int.tryParse(parts[2]) : null;
+    return AyahHit(
+      ayah: AyahRef.parse(key),
+      wordIndex: wordIndex,
+      ayahWord: ayahWord,
+    );
   }
 
   @override
@@ -440,6 +475,42 @@ class _QvpPageHandle implements MushafPageHandle {
       page.removeHighlight(handle);
     }
     _highlights.clear();
+  }
+
+  @override
+  void setUserHighlights(List<MushafUserHighlight> highlights) {
+    if (page.isDisposed) return;
+    for (final handle in _userHighlights) {
+      page.removeHighlight(handle);
+    }
+    _userHighlights.clear();
+    if (highlights.isEmpty) return;
+    for (final highlight in highlights) {
+      final indices = <int>[];
+      for (final info in page.words) {
+        if (info.surah == highlight.ayah.surah &&
+            info.ayah == highlight.ayah.ayah &&
+            info.word >= highlight.startWord &&
+            info.word <= highlight.endWord) {
+          indices.add(info.index);
+        }
+      }
+      if (indices.isEmpty) continue;
+      final handle = page.highlight(
+        T.words(indices),
+        QvpHighlightStyle(
+          mode: 'band',
+          height: 'ink',
+          band: highlight.bandHex,
+          ink: '#00000000',
+          padX: 1.8,
+          padY: 2.6,
+          radius: 2.6,
+          ms: 0,
+        ),
+      );
+      _userHighlights.add(handle);
+    }
   }
 
   @override

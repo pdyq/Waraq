@@ -7,6 +7,7 @@ import '../navigation/about_screen.dart';
 import '../navigation/bookmarks_screen.dart';
 import '../navigation/colour_guide_screen.dart';
 import '../navigation/downloads_screen.dart';
+import '../navigation/gesture_guide_screen.dart';
 import '../search/search_screen.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -40,6 +41,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/downloads',
         builder: (context, state) => const DownloadsScreen(),
+      ),
+      GoRoute(
+        path: '/gesture-guide',
+        builder: (context, state) => const GestureGuideScreen(),
       ),
     ],
   );

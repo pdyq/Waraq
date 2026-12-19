@@ -35,6 +35,10 @@ class WaraqSettings {
     this.tajweedAyahView = true,
     this.allowStretching = true,
     this.autoSyncInterval = AutoSyncInterval.week,
+    this.keepScreenOn = false,
+    this.secondTranslationEdition,
+    this.playbackSpeed = 1.0,
+    this.highlightColor = 'yellow',
   });
 
   final bool alwaysShowPageNumber;
@@ -53,6 +57,12 @@ class WaraqSettings {
   final bool tajweedAyahView;
   final bool allowStretching;
   final AutoSyncInterval autoSyncInterval;
+  final bool keepScreenOn;
+
+  /// Optional second translation shown under the primary one in the ayah sheet.
+  final int? secondTranslationEdition;
+  final double playbackSpeed;
+  final String highlightColor;
 
   int tafsirEditionFor(String language) {
     return tafsirEditionByLanguage[language] ??
@@ -77,6 +87,10 @@ class WaraqSettings {
     bool? tajweedAyahView,
     bool? allowStretching,
     AutoSyncInterval? autoSyncInterval,
+    int? secondTranslationEdition,
+    bool? keepScreenOn,
+    double? playbackSpeed,
+    String? highlightColor,
   }) {
     return WaraqSettings(
       alwaysShowPageNumber: alwaysShowPageNumber ?? this.alwaysShowPageNumber,
@@ -97,6 +111,36 @@ class WaraqSettings {
       tajweedAyahView: tajweedAyahView ?? this.tajweedAyahView,
       allowStretching: allowStretching ?? this.allowStretching,
       autoSyncInterval: autoSyncInterval ?? this.autoSyncInterval,
+      keepScreenOn: keepScreenOn ?? this.keepScreenOn,
+      secondTranslationEdition:
+          secondTranslationEdition ?? this.secondTranslationEdition,
+      playbackSpeed: playbackSpeed ?? this.playbackSpeed,
+      highlightColor: highlightColor ?? this.highlightColor,
+    );
+  }
+
+  WaraqSettings withSecondTranslationEdition(int? edition) {
+    return WaraqSettings(
+      alwaysShowPageNumber: alwaysShowPageNumber,
+      theme: theme,
+      translationEdition: translationEdition,
+      tafsirEditionByLanguage: tafsirEditionByLanguage,
+      wordByWordEdition: wordByWordEdition,
+      wordsLanguage: wordsLanguage,
+      showTransliteration: showTransliteration,
+      reciter: reciter,
+      showGrammarPlaceholder: showGrammarPlaceholder,
+      uiLanguage: uiLanguage,
+      gestureHintsSeen: gestureHintsSeen,
+      tajweedColors: tajweedColors,
+      tajweedMushaf: tajweedMushaf,
+      tajweedAyahView: tajweedAyahView,
+      allowStretching: allowStretching,
+      autoSyncInterval: autoSyncInterval,
+      keepScreenOn: keepScreenOn,
+      secondTranslationEdition: edition,
+      playbackSpeed: playbackSpeed,
+      highlightColor: highlightColor,
     );
   }
 
@@ -144,6 +188,10 @@ class WaraqSettings {
         'tajweedAyahView': tajweedAyahView,
         'allowStretching': allowStretching,
         'autoSyncInterval': autoSyncInterval.name,
+        'keepScreenOn': keepScreenOn,
+        'secondTranslationEdition': secondTranslationEdition,
+        'playbackSpeed': playbackSpeed,
+        'highlightColor': highlightColor,
       };
 
   factory WaraqSettings.fromJson(Map<String, Object?> json) {
@@ -187,6 +235,12 @@ class WaraqSettings {
         (value) => value.name == json['autoSyncInterval'],
         orElse: () => fallback.autoSyncInterval,
       ),
+      keepScreenOn: json['keepScreenOn'] as bool? ?? fallback.keepScreenOn,
+      secondTranslationEdition: (json['secondTranslationEdition'] as num?)?.toInt(),
+      playbackSpeed: (json['playbackSpeed'] as num?)?.toDouble() ??
+          fallback.playbackSpeed,
+      highlightColor:
+          json['highlightColor'] as String? ?? fallback.highlightColor,
     );
   }
 

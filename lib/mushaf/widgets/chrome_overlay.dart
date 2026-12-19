@@ -17,6 +17,7 @@ import '../../audio/transport_pill.dart';
 import '../../core/quran_meta.dart';
 import '../../l10n/app_localizations.dart';
 import '../spread_math.dart';
+import 'highlight_mode.dart';
 import 'page_scrubber.dart';
 
 /// Height of the chrome bars measured in the mushaf layout's coordinate space
@@ -338,6 +339,15 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
         GoRouter.of(context).push('/bookmarks');
       },
     );
+    final highlightAction = _TopIconAction(
+      tooltip: l10n.highlight,
+      icon: AppIcons.highlight,
+      color: textColor,
+      onPressed: () {
+        ref.read(readerProvider.notifier).enterHighlightMode();
+      },
+      onLongPress: () => showHighlightOptions(context, ref, widget.pages),
+    );
     if (large) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -347,6 +357,7 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
           juz,
           const SizedBox(width: 2),
           bookmarksAction,
+          highlightAction,
         ],
       );
     }
@@ -362,6 +373,7 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
         juz,
         const SizedBox(width: 2),
         bookmarksAction,
+        highlightAction,
       ],
     );
   }
@@ -390,7 +402,6 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
       _scrubbing = !_scrubbing;
     });
     if (_scrubbing) {
-      ref.read(gestureGuideProvider.notifier).reportJumpOpened();
     }
     widget.onScrubberChanged?.call(_scrubbing);
   }
@@ -420,7 +431,6 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
       _picker = kind;
     });
     if (wasScrubbing) widget.onScrubberChanged?.call(false);
-    ref.read(gestureGuideProvider.notifier).reportJumpOpened();
   }
 
   void _closePicker() {
@@ -450,7 +460,6 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
       _holdListKey = GlobalKey();
     });
     if (wasScrubbing) widget.onScrubberChanged?.call(false);
-    ref.read(gestureGuideProvider.notifier).reportJumpOpened();
     _holdVelocity = 0;
     _holdLast = Duration.zero;
     if (!_holdTicker.isActive) _holdTicker.start();
@@ -1038,12 +1047,14 @@ class _TopIconAction extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.onPressed,
+    this.onLongPress,
   });
 
   final String tooltip;
   final IconData icon;
   final Color color;
   final VoidCallback onPressed;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -1052,25 +1063,32 @@ class _TopIconAction extends StatelessWidget {
         button: true,
         label: tooltip,
         onTap: onPressed,
+        onLongPress: onLongPress,
         child: ExcludeSemantics(
-          child: CupertinoButton(
-            padding: const EdgeInsets.all(6),
-            minSize: 32,
-            pressedOpacity: 0.35,
-            onPressed: onPressed,
-            child: Icon(icon, color: color, size: 21),
+          child: GestureDetector(
+            onLongPress: onLongPress,
+            child: CupertinoButton(
+              padding: const EdgeInsets.all(6),
+              minSize: 32,
+              pressedOpacity: 0.35,
+              onPressed: onPressed,
+              child: Icon(icon, color: color, size: 21),
+            ),
           ),
         ),
       );
     }
-    return IconButton(
-      tooltip: tooltip,
-      padding: const EdgeInsets.all(6),
-      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-      iconSize: 21,
-      color: color,
-      onPressed: onPressed,
-      icon: Icon(icon),
+    return GestureDetector(
+      onLongPress: onLongPress,
+      child: IconButton(
+        tooltip: tooltip,
+        padding: const EdgeInsets.all(6),
+        constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+        iconSize: 21,
+        color: color,
+        onPressed: onPressed,
+        icon: Icon(icon),
+      ),
     );
   }
 }
