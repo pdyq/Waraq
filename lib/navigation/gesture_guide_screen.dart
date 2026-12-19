@@ -43,11 +43,19 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
     }
   }
 
+  void _startGuide() {
+    _controller.nextPage(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final pages = <_GuidePage>[
+      _GuidePage(_GuideKind.welcome, l10n.guideWelcomeTitle, l10n.guideWelcomeDetail),
       _GuidePage(_GuideKind.tap, l10n.guideControls, l10n.guideControlsDetail),
       _GuidePage(_GuideKind.swipe, l10n.guideSwipe, l10n.guideSwipeDetail),
       _GuidePage(_GuideKind.pinch, l10n.guidePinch, l10n.guidePinchDetail),
@@ -55,7 +63,6 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
       _GuidePage(_GuideKind.words, l10n.guideWords, l10n.guideWordsDetail),
       _GuidePage(_GuideKind.jump, l10n.guideJump, l10n.guideJumpDetail),
       _GuidePage(_GuideKind.listen, l10n.guideListen, l10n.guideListenDetail),
-      _GuidePage(_GuideKind.welcome, l10n.guideWelcomeTitle, l10n.guideWelcomeDetail),
     ];
     final last = _index == pages.length - 1;
 
@@ -85,8 +92,9 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
                 itemBuilder: (context, index) {
                   final page = pages[index];
                   if (page.kind == _GuideKind.welcome) {
-                    return _WelcomePage(onDone: _finish);
+                    return _WelcomePage(onStart: _startGuide);
                   }
+                  final isLast = index == pages.length - 1;
                   return LayoutBuilder(
                     builder: (context, constraints) => SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
@@ -119,6 +127,19 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
                                   ),
                                 ),
                               ),
+                              if (isLast) ...[
+                                const SizedBox(height: 24),
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 460),
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    child: FilledButton(
+                                      onPressed: _finish,
+                                      child: Text(l10n.gestureGuideDone),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -151,7 +172,7 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
                     ],
                   ),
                   const Spacer(),
-                  if (!last)
+                  if (!last && _index > 0)
                     FilledButton(
                       onPressed: () {
                         _controller.nextPage(
@@ -201,9 +222,9 @@ class _GuideSegment extends StatelessWidget {
 }
 
 class _WelcomePage extends ConsumerWidget {
-  const _WelcomePage({required this.onDone});
+  const _WelcomePage({required this.onStart});
 
-  final VoidCallback onDone;
+  final VoidCallback onStart;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -369,8 +390,8 @@ class _WelcomePage extends ConsumerWidget {
             child: SizedBox(
               width: double.infinity,
               child: FilledButton(
-                onPressed: onDone,
-                child: Text(l10n.gestureGuideDone),
+                onPressed: onStart,
+                child: Text(l10n.gestureGuideStart),
               ),
             ),
           ),

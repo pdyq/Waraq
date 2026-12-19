@@ -248,6 +248,7 @@
   "gestureGuideSkip": "略過",
   "gestureGuideNext": "下一步",
   "gestureGuideDone": "完成",
+  "gestureGuideStart": "開始",
   "guideSwipe": "翻頁",
   "guideSwipeDetail": "向左滑動可前進，向右滑動可返回。開啟精美翻頁動畫時，請將自由邊緣拖向書脊：向右拖動可前進，向左拖動可返回。",
   "guidePinch": "進入全螢幕",

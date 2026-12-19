@@ -248,6 +248,7 @@
   "gestureGuideSkip": "Skip",
   "gestureGuideNext": "Next",
   "gestureGuideDone": "Done",
+  "gestureGuideStart": "Start",
   "guideSwipe": "Turn the page",
   "guideSwipeDetail": "Swipe left to move forward and right to go back. With Fancy page animation on, drag the free edge toward the spine: right to move forward and left to go back.",
   "guidePinch": "Go fullscreen",
