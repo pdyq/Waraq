@@ -695,6 +695,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                       ink: 0.10,
                                       shadow: 0.85,
                                       maxRadius: 48,
+                                      dragSensitivity: 0.78,
                                       duration: const Duration(
                                         milliseconds: 560,
                                       ),
