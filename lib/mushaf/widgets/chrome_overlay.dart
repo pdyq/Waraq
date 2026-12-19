@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart' show CupertinoButton;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -677,6 +678,36 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
 
 enum _PickerKind { surah, juz }
 
+const Duration _kHoldReleaseDelay = Duration(milliseconds: 250);
+
+Map<Type, GestureRecognizerFactory> _holdReleaseGestures({
+  required VoidCallback onTap,
+  required ValueChanged<Offset> onHoldStart,
+  required ValueChanged<Offset> onHoldMove,
+  required VoidCallback onHoldEnd,
+  required VoidCallback onHoldCancel,
+}) {
+  return {
+    TapGestureRecognizer:
+        GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+      TapGestureRecognizer.new,
+      (instance) => instance.onTap = onTap,
+    ),
+    LongPressGestureRecognizer:
+        GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+      () => LongPressGestureRecognizer(duration: _kHoldReleaseDelay),
+      (instance) {
+        instance.onLongPressStart =
+            (details) => onHoldStart(details.globalPosition);
+        instance.onLongPressMoveUpdate =
+            (details) => onHoldMove(details.globalPosition);
+        instance.onLongPressEnd = (_) => onHoldEnd();
+        instance.onLongPressCancel = onHoldCancel;
+      },
+    ),
+  };
+}
+
 class _TopTitle extends StatelessWidget {
   const _TopTitle({
     required this.surah,
@@ -705,13 +736,15 @@ class _TopTitle extends StatelessWidget {
       label: surahDisplayName(context, surah.number),
       onTap: onTap,
       child: ExcludeSemantics(
-        child: GestureDetector(
+        child: RawGestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      onLongPressStart: (details) => onHoldStart(details.globalPosition),
-      onLongPressMoveUpdate: (details) => onHoldMove(details.globalPosition),
-      onLongPressEnd: (_) => onHoldEnd(),
-      onLongPressCancel: onHoldCancel,
+      gestures: _holdReleaseGestures(
+        onTap: onTap,
+        onHoldStart: onHoldStart,
+        onHoldMove: onHoldMove,
+        onHoldEnd: onHoldEnd,
+        onHoldCancel: onHoldCancel,
+      ),
       child: Padding(
         padding: EdgeInsets.fromLTRB(6, large ? 4 : 2, 6, large ? 6 : 2),
         child: large
@@ -807,14 +840,15 @@ class _JuzPill extends StatelessWidget {
       label: label,
       onTap: onTap,
       child: ExcludeSemantics(
-        child: GestureDetector(
+        child: RawGestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          onLongPressStart: (details) => onHoldStart(details.globalPosition),
-          onLongPressMoveUpdate: (details) =>
-              onHoldMove(details.globalPosition),
-          onLongPressEnd: (_) => onHoldEnd(),
-          onLongPressCancel: onHoldCancel,
+          gestures: _holdReleaseGestures(
+            onTap: onTap,
+            onHoldStart: onHoldStart,
+            onHoldMove: onHoldMove,
+            onHoldEnd: onHoldEnd,
+            onHoldCancel: onHoldCancel,
+          ),
           child: Container(
             margin: const EdgeInsets.symmetric(vertical: 4),
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),

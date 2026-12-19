@@ -88,7 +88,7 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
     _holdTimer?.cancel();
     _downPosition = event.position;
     _movedTooFar = false;
-    _holdTimer = Timer(const Duration(milliseconds: 280), () {
+    _holdTimer = Timer(const Duration(milliseconds: 140), () {
       _holdTimer = null;
       _openHold(_downPosition ?? event.position);
     });
