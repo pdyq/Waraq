@@ -379,6 +379,9 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
     final target = widget.pages.length == 2
         ? firstPageOfSpreadIndex(spreadIndexForPage(clamped))
         : clamped;
+    // Update the reader state before asking the PageView to jump; otherwise
+    // no scroll callback fires and the top bar keeps showing the old page.
+    ref.read(readerProvider.notifier).setPage(target);
     ref.read(jumpRequestProvider.notifier).state =
         JumpRequest(target, animate: false);
   }
