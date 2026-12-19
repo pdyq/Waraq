@@ -74,6 +74,8 @@ class ColouredWord extends StatelessWidget {
     }
     return Align(
       alignment: Alignment.center,
+      widthFactor: 1,
+      heightFactor: 1,
       child: CustomPaint(
         size: base.size,
         painter: _WordPainter(

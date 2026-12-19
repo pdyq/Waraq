@@ -6,13 +6,13 @@ import 'package:go_router/go_router.dart';
 
 import '../app/adaptive.dart';
 import '../app/glass.dart';
+import '../app/language_picker.dart';
 import '../app/app_icons.dart';
 import '../app/providers.dart';
 import '../app/theme.dart';
 import '../app/theme_grid.dart';
 import '../app/theme_glyph.dart';
 import '../data/settings.dart';
-import '../l10n/locale_names.dart';
 import '../l10n/app_localizations.dart';
 
 enum _GuideKind { tap, swipe, pinch, ayah, words, jump, listen, welcome }
@@ -252,6 +252,22 @@ class _WelcomePage extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
+            'ورق',
+            textDirection: TextDirection.rtl,
+            style: TextStyle(
+              fontFamily: kArabicFontFamily,
+              fontSize: 68,
+              height: 1.05,
+              color: switch (settings.theme) {
+                PaperTheme.paper => const Color(0xFFB98B1F),
+                PaperTheme.sepia => const Color(0xFF9A6B22),
+                PaperTheme.evening => const Color(0xFFD6B46A),
+                PaperTheme.night => const Color(0xFFBFA871),
+              },
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
             l10n.guideWelcomeTitle,
             textAlign: TextAlign.center,
             style: theme.textTheme.headlineSmall?.copyWith(
@@ -327,35 +343,11 @@ class _WelcomePage extends ConsumerWidget {
                       );
                     },
                   ),
-                  const SizedBox(height: 12),
-                  Center(
-                    child: _glassSegment(
-                      AdaptiveSegmented<String>(
-                        value: normalizeUiLanguage(
-                          settings.uiLanguage,
-                          includeExperimental:
-                              settings.experimentalUiTranslation,
-                        ),
-                        transparentBackground: true,
-                        onChanged: (language) => controller.update(
-                          (s) => s.copyWith(uiLanguage: language),
-                        ),
-                        children: {
-                          for (final id in availableUiLocaleIds(
-                            includeExperimental:
-                                settings.experimentalUiTranslation,
-                          ))
-                            id: Text(
-                              nativeLanguageName(id),
-                              style: TextStyle(
-                                fontFamily: id == 'ar'
-                                    ? kArabicFontFamily
-                                    : null,
-                                fontSize: 17,
-                              ),
-                            ),
-                        },
-                      ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: LanguagePickerTile(
+                      contentPadding: EdgeInsets.symmetric(vertical: 4),
                     ),
                   ),
                   const SizedBox(height: 4),

@@ -10,15 +10,23 @@ import '../ayah/grammar_colors.dart';
 import '../ayah/tajweed_colors.dart';
 import '../ayah/tajweed_text.dart';
 import '../content/grammar.dart';
+import '../content/quran_text.dart';
 import '../content/tajweed.dart';
 import '../l10n/app_localizations.dart';
 
 class ColourGuideScreen extends ConsumerStatefulWidget {
   const ColourGuideScreen({super.key});
 
-  /// The word of Al-Ghashiyah 88:24, whose ف and ه are attached particles and
-  /// whose عذب are the root letters.
-  static const _exampleWord = 'فَيُعَذِّبُهُ';
+  /// Al-Ghashiyah 88:24. The target word at the start is shown inside the
+  /// whole ayah, bounded by the suitable pauses at its beginning and end:
+  /// ف and ه are attached particles, while عذب are the root letters.
+  static final List<String> _exampleContext = [
+    'فَيُعَذِّبُهُ',
+    'ٱللَّهُ',
+    'ٱلْعَذَابَ',
+    'ٱلْأَكْبَرَ',
+  ].map(normalizeQuranText).toList(growable: false);
+  static const _exampleWord = 0;
   static const _examplePattern = 'ASRRRA';
   static const _exampleSurface = 'فيعذبه';
 
@@ -171,8 +179,9 @@ class _ColourGuideScreenState extends ConsumerState<ColourGuideScreen>
       children: [
         Text(l10n.colourGuideIntro, style: theme.textTheme.bodyMedium),
         const SizedBox(height: 20),
-        const _ExampleCard(
-          word: ColourGuideScreen._exampleWord,
+        _ExampleCard(
+          words: ColourGuideScreen._exampleContext,
+          targetIndex: ColourGuideScreen._exampleWord,
           pattern: ColourGuideScreen._examplePattern,
           surface: ColourGuideScreen._exampleSurface,
         ),
@@ -226,37 +235,68 @@ class _ColourGuideScreenState extends ConsumerState<ColourGuideScreen>
 
 class _ExampleCard extends StatelessWidget {
   const _ExampleCard({
-    required this.word,
+    required this.words,
+    required this.targetIndex,
     required this.pattern,
     required this.surface,
   });
 
-  final String word;
+  final List<String> words;
+  final int targetIndex;
   final String pattern;
   final String surface;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final style = TextStyle(
+      fontFamily: kQuranFontFamily,
+      fontSize: 32,
+      height: 1.6,
+      color: scheme.onSurface,
+    );
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: ColouredWord(
-        text: word,
-        pattern: pattern,
-        surface: surface,
-        style: TextStyle(
-          fontFamily: kQuranFontFamily,
-          fontSize: 36,
-          height: 1.4,
-        ),
-        baseColor: theme.colorScheme.onSurface,
-        rootColor: grammarRootColorOf(context),
-        affixColor: grammarAffixColorOf(context),
+      child: Column(
+        children: [
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 2,
+              children: [
+                for (var i = 0; i < words.length; i++)
+                  if (i == targetIndex)
+                    ColouredWord(
+                      text: words[i],
+                      pattern: pattern,
+                      surface: surface,
+                      style: style,
+                      baseColor: scheme.onSurface,
+                      rootColor: grammarRootColorOf(context),
+                      affixColor: grammarAffixColorOf(context),
+                    )
+                  else
+                    Text(words[i], textDirection: TextDirection.rtl, style: style),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            surahAyahLabel(context, 88, 24),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }
