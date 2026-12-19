@@ -25,6 +25,7 @@ inside the ayah sheet for word-by-word. Landscape phones and tablets read as a t
   and a “Keep screen on” reading toggle
 - Optional second translation shown under the primary translation in the ayah sheet
 - Export and import your settings, bookmarks, highlights and reading position as a portable JSON file
+- General settings: adaptable 2×2/1×4 theme picker, language picker, Western/Eastern numerals, and Arabic-only surah names with no romanization in Arabic mode
 - Arabic and English UI, Daylight/Sunset/Evening/Midnight themes, system accent color on Android
 
 ## Download (0.3.2 beta)
