@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/adaptive.dart';
 import '../app/app_icons.dart';
 import '../app/labels.dart';
+import '../app/numerals.dart';
 import '../app/providers.dart';
 import '../app/theme.dart';
 import '../core/quran_meta.dart';
@@ -123,7 +124,10 @@ class _PlayerSheetState extends ConsumerState<PlayerSheet> {
                 child: Column(
                   children: [
                     Text(
-                      '${l10n.playbackError}: ${state.error}',
+                      localizeNumerals(
+                        context,
+                        '${l10n.playbackError}: ${state.error}',
+                      ),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.error,
@@ -208,13 +212,24 @@ class _PlayerSheetState extends ConsumerState<PlayerSheet> {
             const SizedBox(height: 8),
             Row(
               children: [
-                Text(_clock(state.position), style: theme.textTheme.bodySmall),
+                Text(
+                  localizeNumerals(context, _clock(state.position)),
+                  style: theme.textTheme.bodySmall,
+                ),
                 const Spacer(),
-                Text(_clock(state.duration), style: theme.textTheme.bodySmall),
+                Text(
+                  localizeNumerals(context, _clock(state.duration)),
+                  style: theme.textTheme.bodySmall,
+                ),
               ],
             ),
             const SizedBox(height: 8),
-            _disclosure(l10n: l10n, theme: theme, state: state),
+            _disclosure(
+              context: context,
+              l10n: l10n,
+              theme: theme,
+              state: state,
+            ),
             const SizedBox(height: 8),
             _HifzPanel(state: state, chapter: chapter, initialAyah: widget.initialAyah),
           ],
@@ -264,6 +279,7 @@ class _PlayerSheetState extends ConsumerState<PlayerSheet> {
   }
 
   Widget _disclosure({
+    required BuildContext context,
     required AppLocalizations l10n,
     required ThemeData theme,
     required PlaybackSnapshot state,
@@ -271,9 +287,12 @@ class _PlayerSheetState extends ConsumerState<PlayerSheet> {
     final range = state.range;
     final summary = range == null
         ? ''
-        : '${range.fromSurah}:${range.fromAyah} - '
+        : localizeNumerals(
+            context,
+            '${range.fromSurah}:${range.fromAyah} - '
             '${range.toSurah}:${range.toAyah}'
-            '${range.repeat ? ' · ${l10n.repeat}' : ''}';
+            '${range.repeat ? ' · ${l10n.repeat}' : ''}',
+          );
     return Semantics(
       button: true,
       label: l10n.range,
@@ -434,7 +453,10 @@ class _HifzPanel extends ConsumerWidget {
             children: [
               for (final speed in const [0.75, 1.0, 1.25, 1.5])
                 chip(
-                  '${speed == 1.0 ? '1' : speed.toString()}×',
+                  localizeNumerals(
+                    context,
+                    '${speed == 1.0 ? '1' : speed.toString()}×',
+                  ),
                   (settings.playbackSpeed - speed).abs() < 0.01,
                   () {
                     controller.setSpeed(speed);

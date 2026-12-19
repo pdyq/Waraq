@@ -12,6 +12,7 @@ import '../../app/adaptive.dart';
 import '../../app/app_icons.dart';
 import '../../app/glass.dart';
 import '../../app/labels.dart';
+import '../../app/numerals.dart';
 import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../audio/transport_pill.dart';
@@ -236,9 +237,12 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
                         children: [
                           Semantics(
                             button: true,
-                            label: pages.length == 2
-                                ? '${l10n.page} ${pages.first}–${pages.last}'
-                                : '${l10n.page} ${pages.first}',
+                            label: localizeNumerals(
+                              context,
+                              pages.length == 2
+                                  ? '${l10n.page} ${pages.first}–${pages.last}'
+                                  : '${l10n.page} ${pages.first}',
+                            ),
                             onTap: _toggleScrubber,
                             child: ExcludeSemantics(
                               child: GestureDetector(
@@ -248,9 +252,12 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
                                   padding:
                                       const EdgeInsets.fromLTRB(8, 4, 6, 4),
                                   child: Text(
-                                    pages.length == 2
-                                        ? '${l10n.page} ${pages.first}–${pages.last}'
-                                        : '${l10n.page} ${pages.first}',
+                                    localizeNumerals(
+                                      context,
+                                      pages.length == 2
+                                          ? '${l10n.page} ${pages.first}–${pages.last}'
+                                          : '${l10n.page} ${pages.first}',
+                                    ),
                                     style: TextStyle(
                                       color: textColor.withValues(alpha: 0.8),
                                       fontSize: 12.5,
@@ -321,7 +328,7 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
     final juz = info.juz == null
         ? const SizedBox.shrink()
         : _JuzPill(
-            label: '${l10n.juz} ${info.juz}',
+            label: localizeNumerals(context, '${l10n.juz} ${info.juz}'),
             color: textColor,
             border: ink,
             onTap: () => _openPicker(_PickerKind.juz, info.juz),
@@ -624,10 +631,11 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
                         final hovered = hold && index == _holdIndex;
                         if (isSurah) {
                           final surah = surahMeta(index + 1);
+                          final arabicUi = isArabicUi(ctx);
                           return _PickerRow(
-                            leading: '${surah.number}',
-                            title: surah.latin,
-                            arabic: surah.arabic,
+                            leading: localizeNumerals(ctx, '${surah.number}'),
+                            title: arabicUi ? surah.arabic : surah.latin,
+                            arabic: arabicUi ? null : surah.arabic,
                             current: surah.number == current,
                             hovered: hovered,
                             onTap: () {
@@ -639,8 +647,8 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
                         }
                         final juz = index + 1;
                         return _PickerRow(
-                          leading: '$juz',
-                          title: '${l10n.juz} $juz',
+                          leading: localizeNumerals(ctx, '$juz'),
+                          title: localizeNumerals(ctx, '${l10n.juz} $juz'),
                           current: juz == current,
                           hovered: hovered,
                           onTap: () {
@@ -734,6 +742,7 @@ class _TopTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final arabicUi = isArabicUi(context);
     return Semantics(
       button: true,
       label: surahDisplayName(context, surah.number),
@@ -765,17 +774,19 @@ class _TopTitle extends StatelessWidget {
                     ),
                     textDirection: TextDirection.rtl,
                   ),
-                  const SizedBox(height: 1),
-                  Text(
-                    surah.latin,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: color.withValues(alpha: 0.65),
-                      fontSize: 11,
-                      letterSpacing: 0.5,
+                  if (!arabicUi) ...[
+                    const SizedBox(height: 1),
+                    Text(
+                      surah.latin,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: color.withValues(alpha: 0.65),
+                        fontSize: 11,
+                        letterSpacing: 0.5,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               )
             : Row(
@@ -793,19 +804,21 @@ class _TopTitle extends StatelessWidget {
                     ),
                     textDirection: TextDirection.rtl,
                   ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      surah.latin,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: color.withValues(alpha: 0.7),
-                        fontSize: 11,
-                        letterSpacing: 0.4,
+                  if (!arabicUi) ...[
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        surah.latin,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: color.withValues(alpha: 0.7),
+                          fontSize: 11,
+                          letterSpacing: 0.4,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
       ),

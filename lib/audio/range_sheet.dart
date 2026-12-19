@@ -6,6 +6,7 @@ import '../app/adaptive.dart';
 import '../app/adaptive_menu.dart';
 import '../app/app_icons.dart';
 import '../app/labels.dart';
+import '../app/numerals.dart';
 import '../app/providers.dart';
 import '../l10n/app_localizations.dart';
 import '../core/quran_meta.dart';
@@ -174,7 +175,10 @@ class _RangeSheetState extends ConsumerState<_RangeSheet> {
           child: AdaptiveMenuField<int>(
             value: surah,
             items: [for (var value = 1; value <= 114; value++) value],
-            labelOf: (value) => '$value ${surahDisplayName(context, value)}',
+            labelOf: (value) => localizeNumerals(
+              context,
+              '$value ${surahDisplayName(context, value)}',
+            ),
             onChanged: onSurah,
           ),
         ),
@@ -184,7 +188,7 @@ class _RangeSheetState extends ConsumerState<_RangeSheet> {
           child: AdaptiveMenuField<int>(
             value: ayah,
             items: [for (var value = 1; value <= ayahCount; value++) value],
-            labelOf: (value) => '$value',
+            labelOf: (value) => formatNumerals(context, value),
             onChanged: onAyah,
           ),
         ),

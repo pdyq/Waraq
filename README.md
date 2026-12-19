@@ -27,7 +27,7 @@ inside the ayah sheet for word-by-word. Landscape phones and tablets read as a t
 - Export and import your settings, bookmarks, highlights and reading position as a portable JSON file
 - Arabic and English UI, Daylight/Sunset/Evening/Midnight themes, system accent color on Android
 
-## Download (0.3.1 beta)
+## Download (0.3.2 beta)
 
 Beta builds are published on GitHub Releases:
 

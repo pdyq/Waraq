@@ -11,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/adaptive.dart';
 import '../app/app_icons.dart';
+import '../app/labels.dart';
+import '../app/numerals.dart';
 import '../app/providers.dart';
 import '../app/theme.dart';
 import '../core/quran_meta.dart';
@@ -189,15 +191,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ListTile(
               leading: CircleAvatar(
                 radius: 15,
-                child: Text('${surah.number}',
+                child: Text(formatNumerals(context, surah.number),
                     style: const TextStyle(fontSize: 10.5)),
               ),
-              title: Text(surah.latin),
-              subtitle: Text(
-                  surah.arabic,
-                  textDirection: TextDirection.rtl,
-                  style: const TextStyle(fontFamily: kArabicFontFamily),
-                ),
+              title: Text(surahDisplayName(context, surah.number)),
+              subtitle: isArabicUi(context)
+                  ? null
+                  : Text(
+                      surah.arabic,
+                      textDirection: TextDirection.rtl,
+                      style: const TextStyle(fontFamily: kArabicFontFamily),
+                    ),
               onTap: () => _openSurah(surah),
             ),
         ],
@@ -216,7 +220,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   height: 1.7,
                 ),
               ),
-              subtitle: Text('${hit.ayahKey} · ${l10n.page} ${hit.page}'),
+              subtitle: Text(
+                localizeNumerals(
+                  context,
+                  '${hit.ayahKey} · ${l10n.page} ${hit.page}',
+                ),
+              ),
               onTap: () => _open(hit),
             ),
         ],
@@ -316,13 +325,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             children: [
               for (final surah in _surahs.take(6))
                 CupertinoListTile(
-                  leading: Text('${surah.number}'),
-                  title: Text(surah.latin),
-                  subtitle: Text(
-                      surah.arabic,
-                      textDirection: TextDirection.rtl,
-                      style: const TextStyle(fontFamily: kArabicFontFamily),
-                    ),
+                  leading: Text(formatNumerals(context, surah.number)),
+                  title: Text(surahDisplayName(context, surah.number)),
+                  subtitle: isArabicUi(context)
+                      ? null
+                      : Text(
+                          surah.arabic,
+                          textDirection: TextDirection.rtl,
+                          style: const TextStyle(fontFamily: kArabicFontFamily),
+                        ),
                   onTap: () => _openSurah(surah),
                 ),
             ],
@@ -340,7 +351,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontFamily: kArabicFontFamily),
                   ),
-                  subtitle: Text('${hit.ayahKey} · ${l10n.page} ${hit.page}'),
+                  subtitle: Text(
+                    localizeNumerals(
+                      context,
+                      '${hit.ayahKey} · ${l10n.page} ${hit.page}',
+                    ),
+                  ),
                   onTap: () => _open(hit),
                 ),
             ],

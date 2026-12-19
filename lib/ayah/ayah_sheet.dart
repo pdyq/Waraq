@@ -11,6 +11,7 @@ import '../app/adaptive_menu.dart';
 import '../app/app_icons.dart';
 import '../app/edition_select.dart';
 import '../app/labels.dart';
+import '../app/numerals.dart';
 import '../app/providers.dart';
 import '../app/theme.dart';
 import '../content/edition_picker.dart';
@@ -210,7 +211,10 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
     final tafsir = _content?.tafsir;
     final l10n = AppLocalizations.of(context);
     final tafsirRange = tafsir != null && tafsir.isGrouped
-        ? l10n.viewingRange(tafsir.groupFrom!, tafsir.groupTo!)
+        ? localizeNumerals(
+            context,
+            l10n.viewingRange(tafsir.groupFrom!, tafsir.groupTo!),
+          )
         : null;
     return showAdaptivePrompt<void>(
       context,
@@ -332,11 +336,14 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
 
     // The breakdown widget owns both the plain ayah and the word boxes, so the
     // two states cross-fade in place as one text morphing into the other.
+    // Romanization belongs to the English reading experience only.
+    final showTranslit =
+        settings.showTransliteration && !isArabicUi(context);
     final breakdown = [
       _WbwHeader(
         visible: _words,
         value: settings.wordsLanguage,
-        showTransliteration: settings.showTransliteration,
+        showTransliteration: showTranslit,
         onChanged: _setWordsLanguage,
         onToggleTransliteration: () => ref
             .read(settingsProvider.notifier)
@@ -350,7 +357,7 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
         hint: l10n.doubleTapHint,
         arabicSize: arabicSize,
         tajweed: tajweed,
-        showTransliteration: settings.showTransliteration,
+        showTransliteration: showTranslit,
         onDoubleTap: _toggleWords,
         grammarFor: (position) => grammar?.forWord(_ayah.key, position),
         onWordTap: (word) {
@@ -451,7 +458,10 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Center(
               child: Text(
-                l10n.viewingRange(tafsir.groupFrom!, tafsir.groupTo!),
+                localizeNumerals(
+                  context,
+                  l10n.viewingRange(tafsir.groupFrom!, tafsir.groupTo!),
+                ),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -480,7 +490,8 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
         grammar: grammar,
         arabicSize: arabicSize * 1.15,
         language: settings.uiLanguage,
-        showTransliteration: settings.showTransliteration,
+        showTransliteration:
+            settings.showTransliteration && !isArabicUi(context),
       ),
     );
   }
@@ -651,22 +662,24 @@ class _WbwHeader extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints.tightFor(width: 34, height: 34),
-                    tooltip: l10n.transliteration,
-                    onPressed: onToggleTransliteration,
-                    icon: Icon(
-                      AppIcons.translate,
-                      size: 19,
-                      color: showTransliteration
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant,
+                  if (!isArabicUi(context)) ...[
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints.tightFor(width: 34, height: 34),
+                      tooltip: l10n.transliteration,
+                      onPressed: onToggleTransliteration,
+                      icon: Icon(
+                        AppIcons.translate,
+                        size: 19,
+                        color: showTransliteration
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 2),
+                    const SizedBox(width: 2),
+                  ],
                   SizedBox(
                     width: 168,
                     child: AdaptiveMenuField<String>(

@@ -225,6 +225,9 @@ class SettingsController extends StateNotifier<WaraqSettings> {
 
   void setTheme(PaperTheme theme) => update((s) => s.copyWith(theme: theme));
 
+  void setNumeralStyle(NumeralStyle style) =>
+      update((s) => s.copyWith(numeralStyle: style));
+
   void setAlwaysShowPageNumber(bool value) =>
       update((s) => s.copyWith(alwaysShowPageNumber: value));
 
@@ -425,6 +428,7 @@ final audioControllerProvider = Provider<AudioController>((ref) {
     client: ref.watch(qfClientProvider),
     downloads: ref.watch(downloadManagerProvider),
     resumeRepository: ref.watch(audioResumeRepositoryProvider),
+    uiLanguage: () => ref.read(settingsProvider).uiLanguage,
     reciterName: (id) {
       final list = ref.read(recitersProvider).valueOrNull ?? kFallbackReciters;
       for (final reciter in list) {

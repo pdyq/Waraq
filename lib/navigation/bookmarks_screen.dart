@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app/adaptive.dart';
 import '../app/app_icons.dart';
 import '../app/labels.dart';
+import '../app/numerals.dart';
 import '../app/providers.dart';
 import '../app/theme.dart';
 import '../core/refs.dart';
@@ -156,8 +157,14 @@ class _BookmarksTab extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: _EntryRow(
                       title: surahDisplayName(context, bookmark.surah),
-                      reference: '${bookmark.surah}:${bookmark.ayah}',
-                      pageLabel: '${l10n.page} ${bookmark.page}',
+                      reference: localizeNumerals(
+                        context,
+                        '${bookmark.surah}:${bookmark.ayah}',
+                      ),
+                      pageLabel: localizeNumerals(
+                        context,
+                        '${l10n.page} ${bookmark.page}',
+                      ),
                       preview: arabic,
                       onTap: () => _open(context, ref, bookmark),
                     ),
@@ -274,8 +281,14 @@ class _HighlightsTab extends ConsumerWidget {
                 ),
               ),
               title: surahDisplayName(context, highlight.surah),
-              reference: '${highlight.surah}:${highlight.ayah}',
-              pageLabel: '${l10n.page} ${highlight.page}',
+              reference: localizeNumerals(
+                context,
+                '${highlight.surah}:${highlight.ayah}',
+              ),
+              pageLabel: localizeNumerals(
+                context,
+                '${l10n.page} ${highlight.page}',
+              ),
               preview: ayahText,
               onTap: () => _open(context, ref, highlight),
             ),

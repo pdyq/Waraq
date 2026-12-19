@@ -20,6 +20,8 @@ import '../app/app_icons.dart';
 import '../app/theme_glyph.dart';
 import '../app/edition_select.dart';
 import '../app/glass.dart';
+import '../app/labels.dart';
+import '../app/numerals.dart';
 import '../app/providers.dart';
 import '../app/theme.dart';
 import '../content/edition_picker.dart';
@@ -173,12 +175,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
         _Group(
-          header: _Header(l10n.theme),
+          header: _Header(l10n.general),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
               child: _themeControl(l10n, settings),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+              child: _fieldLabel(context, l10n.language),
+            ),
+            ..._cupertinoLanguageRows(context, l10n, settings),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _fieldLabel(context, l10n.numerals),
+                  const SizedBox(height: 8),
+                  _numeralsControl(l10n, settings),
+                ],
+              ),
+            ),
+          ],
+        ),
+        _Group(
+          header: _Header(l10n.reading),
+          children: [
             CupertinoListTile(
               leading: const _IconTile(AppIcons.numbers),
               padding: _kRowPadding,
@@ -193,11 +216,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   .read(settingsProvider.notifier)
                   .setAlwaysShowPageNumber(!settings.alwaysShowPageNumber),
             ),
-          ],
-        ),
-        _Group(
-          header: _Header(l10n.reading),
-          children: [
             CupertinoListTile(
               leading: const _IconTile(AppIcons.tajweed),
               padding: _kRowPadding,
@@ -257,20 +275,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     .setTajweedAyahView(!settings.tajweedAyahView),
               ),
             ],
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.translate),
-              padding: _kRowPadding,
-              title: Text(l10n.transliteration),
-              trailing: AdaptiveSwitch(
-                value: settings.showTransliteration,
-                onChanged: (value) => ref
+            if (!isArabicUi(context))
+              CupertinoListTile(
+                leading: const _IconTile(AppIcons.translate),
+                padding: _kRowPadding,
+                title: Text(l10n.transliteration),
+                trailing: AdaptiveSwitch(
+                  value: settings.showTransliteration,
+                  onChanged: (value) => ref
+                      .read(settingsProvider.notifier)
+                      .setShowTransliteration(value),
+                ),
+                onTap: () => ref
                     .read(settingsProvider.notifier)
-                    .setShowTransliteration(value),
+                    .setShowTransliteration(!settings.showTransliteration),
               ),
-              onTap: () => ref
-                  .read(settingsProvider.notifier)
-                  .setShowTransliteration(!settings.showTransliteration),
-            ),
             CupertinoListTile(
               leading: const _IconTile(AppIcons.stretch),
               padding: _kRowPadding,
@@ -338,15 +357,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               title: Text(l10n.showGestureHints),
               trailing: const Icon(AppIcons.chevronForward, size: 16),
               onTap: _showGestures,
-            ),
-          ],
-        ),
-        _Group(
-          header: _Header(l10n.language),
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: _languageControl(l10n, settings),
             ),
           ],
         ),
@@ -504,21 +514,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onRetry: () => ref.invalidate(contentReachableProvider),
             ),
           ),
-        _Section(title: l10n.theme, child: _themeControl(l10n, settings)),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.alwaysShowPageNumber),
-          trailing: AdaptiveSwitch(
-            value: settings.alwaysShowPageNumber,
-            onChanged: (value) => ref
-                .read(settingsProvider.notifier)
-                .setAlwaysShowPageNumber(value),
+        _Section(
+          title: l10n.general,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _themeControl(l10n, settings),
+              const SizedBox(height: 14),
+              _fieldLabel(context, l10n.language),
+              const SizedBox(height: 2),
+              ..._materialLanguageRows(context, l10n, settings),
+              const SizedBox(height: 12),
+              _fieldLabel(context, l10n.numerals),
+              const SizedBox(height: 8),
+              _numeralsControl(l10n, settings),
+            ],
           ),
         ),
         _Section(
           title: l10n.reading,
           child: Column(
             children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.alwaysShowPageNumber),
+                value: settings.alwaysShowPageNumber,
+                onChanged: (value) => ref
+                    .read(settingsProvider.notifier)
+                    .setAlwaysShowPageNumber(value),
+              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(l10n.tajweed),
@@ -546,14 +570,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       .setTajweedAyahView(value),
                 ),
               ],
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.transliteration),
-                value: settings.showTransliteration,
-                onChanged: (value) => ref
-                    .read(settingsProvider.notifier)
-                    .setShowTransliteration(value),
-              ),
+              if (!isArabicUi(context))
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.transliteration),
+                  value: settings.showTransliteration,
+                  onChanged: (value) => ref
+                      .read(settingsProvider.notifier)
+                      .setShowTransliteration(value),
+                ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(l10n.allowStretching),
@@ -598,10 +623,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ],
           ),
-        ),
-        _Section(
-          title: l10n.language,
-          child: _languageControl(l10n, settings),
         ),
         _Section(
           title: l10n.translation,
@@ -769,61 +790,134 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Widget _themeControl(AppLocalizations l10n, WaraqSettings settings) {
+  Widget _fieldLabel(BuildContext context, String text) {
+    final theme = Theme.of(context);
+    return Text(
+      text,
+      style: theme.textTheme.labelMedium?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+
+  List<Widget> _cupertinoLanguageRows(
+    BuildContext context,
+    AppLocalizations l10n,
+    WaraqSettings settings,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return [
+      for (final locale in AppLocalizations.supportedLocales)
+        CupertinoListTile(
+          padding: _kRowPadding,
+          title: Text(
+            kLocaleNativeNames[locale.languageCode] ??
+                locale.languageCode.toUpperCase(),
+            style: TextStyle(
+              fontFamily: locale.languageCode == 'ar'
+                  ? kArabicFontFamily
+                  : null,
+              fontSize: 17,
+            ),
+          ),
+          trailing: settings.uiLanguage == locale.languageCode
+              ? Icon(AppIcons.check, size: 20, color: scheme.primary)
+              : null,
+          onTap: () => ref
+              .read(settingsProvider.notifier)
+              .update((s) => s.copyWith(uiLanguage: locale.languageCode)),
+        ),
+    ];
+  }
+
+  List<Widget> _materialLanguageRows(
+    BuildContext context,
+    AppLocalizations l10n,
+    WaraqSettings settings,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return [
+      for (final locale in AppLocalizations.supportedLocales)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          selected: settings.uiLanguage == locale.languageCode,
+          title: Text(
+            kLocaleNativeNames[locale.languageCode] ??
+                locale.languageCode.toUpperCase(),
+            style: TextStyle(
+              fontFamily: locale.languageCode == 'ar'
+                  ? kArabicFontFamily
+                  : null,
+              fontSize: 17,
+            ),
+          ),
+          trailing: settings.uiLanguage == locale.languageCode
+              ? Icon(AppIcons.check, color: scheme.primary)
+              : null,
+          onTap: () => ref
+              .read(settingsProvider.notifier)
+              .update((s) => s.copyWith(uiLanguage: locale.languageCode)),
+        ),
+    ];
+  }
+
+  Widget _numeralsControl(AppLocalizations l10n, WaraqSettings settings) {
     return FittedBox(
       fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
       child: _glassSegment(
-        AdaptiveSegmented<PaperTheme>(
-          value: settings.theme,
+        AdaptiveSegmented<NumeralStyle>(
+          value: settings.numeralStyle,
           transparentBackground: true,
-          childPadding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-          onChanged: (theme) =>
-              ref.read(settingsProvider.notifier).setTheme(theme),
+          childPadding: const EdgeInsets.symmetric(vertical: 7, horizontal: 8),
+          onChanged: (style) =>
+              ref.read(settingsProvider.notifier).setNumeralStyle(style),
           children: {
-            PaperTheme.paper: _Segment(
-              label: l10n.paper,
-              glyph: ThemeGlyph.sun,
-            ),
-            PaperTheme.sepia: _Segment(
-              label: l10n.sepia,
-              glyph: ThemeGlyph.sunset,
-            ),
-            PaperTheme.evening: _Segment(
-              label: l10n.evening,
-              glyph: ThemeGlyph.moonHorizon,
-            ),
-            PaperTheme.night: _Segment(
-              label: l10n.night,
-              glyph: ThemeGlyph.moon,
-            ),
+            NumeralStyle.western: Text(l10n.westernNumerals),
+            NumeralStyle.eastern: Text(l10n.easternNumerals),
           },
         ),
       ),
     );
   }
 
-  Widget _languageControl(AppLocalizations l10n, WaraqSettings settings) {
-    return _glassSegment(
-      AdaptiveSegmented<String>(
-        value: settings.uiLanguage,
-        transparentBackground: true,
-        onChanged: (language) => ref
-            .read(settingsProvider.notifier)
-            .update((s) => s.copyWith(uiLanguage: language)),
-        children: {
-          for (final locale in AppLocalizations.supportedLocales)
-            locale.languageCode: Text(
-              kLocaleNativeNames[locale.languageCode] ??
-                  locale.languageCode.toUpperCase(),
-              style: TextStyle(
-                fontFamily: locale.languageCode == 'ar'
-                    ? kArabicFontFamily
-                    : null,
-                fontSize: 17,
-              ),
-            ),
-        },
+  Widget _themeControl(AppLocalizations l10n, WaraqSettings settings) {
+    final children = <PaperTheme, Widget>{
+      PaperTheme.paper: _Segment(label: l10n.paper, glyph: ThemeGlyph.sun),
+      PaperTheme.sepia: _Segment(label: l10n.sepia, glyph: ThemeGlyph.sunset),
+      PaperTheme.evening: _Segment(
+        label: l10n.evening,
+        glyph: ThemeGlyph.moonHorizon,
       ),
+      PaperTheme.night: _Segment(label: l10n.night, glyph: ThemeGlyph.moon),
+    };
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 460) {
+          return _ThemeGrid(
+            children: children,
+            value: settings.theme,
+            onChanged: (theme) =>
+                ref.read(settingsProvider.notifier).setTheme(theme),
+          );
+        }
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          child: _glassSegment(
+            AdaptiveSegmented<PaperTheme>(
+              value: settings.theme,
+              transparentBackground: true,
+              childPadding: const EdgeInsets.symmetric(
+                vertical: 7,
+                horizontal: 4,
+              ),
+              onChanged: (theme) =>
+                  ref.read(settingsProvider.notifier).setTheme(theme),
+              children: children,
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -849,13 +943,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   String _lastSyncLabel() {
     final last = _report?.at ?? ref.read(syncServiceProvider).lastSync();
     if (last == null) return '—';
-    return MaterialLocalizations.of(context).formatShortDate(last);
+    return localizeNumerals(
+      context,
+      MaterialLocalizations.of(context).formatShortDate(last),
+    );
   }
 
   String _storageLabel() {
     final usage = ref.watch(storageUsageProvider);
     return usage.when(
-      data: formatStorageBytes,
+      data: (bytes) => localizeNumerals(context, formatStorageBytes(bytes)),
       loading: () => '—',
       error: (error, stack) => '—',
     );
@@ -1629,6 +1726,83 @@ class _Section extends StatelessWidget {
           const SizedBox(height: 6),
           const Divider(height: 1),
         ],
+      ),
+    );
+  }
+}
+
+class _ThemeGrid extends StatelessWidget {
+  const _ThemeGrid({
+    required this.children,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final Map<PaperTheme, Widget> children;
+  final PaperTheme value;
+  final ValueChanged<PaperTheme> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final entries = children.entries.toList(growable: false);
+
+    Widget cell(MapEntry<PaperTheme, Widget> entry) {
+      final selected = entry.key == value;
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Semantics(
+            button: true,
+            selected: selected,
+            child: Material(
+              color: selected
+                  ? scheme.secondaryContainer
+                  : scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(11),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => onChanged(entry.key),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 6,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: entry.value,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.28),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Column(
+          children: [
+            for (var i = 0; i < entries.length; i += 2)
+              Row(
+                children: [
+                  cell(entries[i]),
+                  if (i + 1 < entries.length) cell(entries[i + 1]),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }

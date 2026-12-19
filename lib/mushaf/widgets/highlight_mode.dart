@@ -8,6 +8,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../app/adaptive.dart';
 import '../../app/app_icons.dart';
+import '../../app/numerals.dart';
 import '../../app/providers.dart';
 import '../../data/highlights.dart';
 import '../../l10n/app_localizations.dart';
@@ -200,9 +201,12 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
     final confirmed = await showAdaptiveConfirm(
       context,
       title: l10n.highlightRemoveTitle,
-      message: count == 1
-          ? l10n.highlightRemoveBodyOne(count, suffix)
-          : l10n.highlightRemoveBodyMany(count, suffix),
+      message: localizeNumerals(
+        context,
+        count == 1
+            ? l10n.highlightRemoveBodyOne(count, suffix)
+            : l10n.highlightRemoveBodyMany(count, suffix),
+      ),
       confirmLabel: l10n.delete,
     );
     if (!confirmed) return;
@@ -396,8 +400,11 @@ class _HighlightPaletteOverlay extends ConsumerWidget {
                     _PaletteCircle(
                       label: l10n.highlightRemovePage,
                       tooltip: pages.length == 2
-                          ? l10n.highlightRemovePages(
-                              '${pages.first}–${pages.last}',
+                          ? localizeNumerals(
+                              context,
+                              l10n.highlightRemovePages(
+                                '${pages.first}–${pages.last}',
+                              ),
                             )
                           : l10n.highlightRemovePage,
                       background: scheme.surface,

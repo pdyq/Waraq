@@ -10,6 +10,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../data/settings.dart';
 import '../l10n/app_localizations.dart';
 import 'adaptive.dart';
+import 'numerals.dart';
 import 'providers.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -114,9 +115,12 @@ class _WaraqAppState extends ConsumerState<WaraqApp>
         accent: accent,
       ),
       themeMode: ThemeMode.light,
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(platformBrightness: brightness),
-        child: child!,
+      builder: (context, child) => NumeralScope(
+        style: settings.numeralStyle,
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(platformBrightness: brightness),
+          child: child!,
+        ),
       ),
       locale: Locale(settings.uiLanguage),
       localizationsDelegates: const [

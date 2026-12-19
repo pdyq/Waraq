@@ -21,6 +21,7 @@ void main() {
       expect(settings.allowStretching, isTrue);
       expect(settings.autoSyncInterval, AutoSyncInterval.week);
       expect(settings.fancyPageTurn, isFalse);
+      expect(settings.numeralStyle, NumeralStyle.western);
     });
 
     test('unknown languages fall back to the english tafsir', () {
@@ -41,6 +42,7 @@ void main() {
         reciter: 5,
         showGrammarPlaceholder: true,
         uiLanguage: 'ar',
+        numeralStyle: NumeralStyle.eastern,
         gestureHintsSeen: true,
         tajweedColors: true,
         tajweedMushaf: false,
@@ -62,6 +64,7 @@ void main() {
       expect(decoded.reciter, 5);
       expect(decoded.showGrammarPlaceholder, isTrue);
       expect(decoded.uiLanguage, 'ar');
+      expect(decoded.numeralStyle, NumeralStyle.eastern);
       expect(decoded.gestureHintsSeen, isTrue);
       expect(decoded.tajweedColors, isTrue);
       expect(decoded.tajweedMushaf, isFalse);

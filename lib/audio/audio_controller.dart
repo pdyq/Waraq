@@ -159,8 +159,10 @@ class AudioController {
     required this.client,
     required this.downloads,
     String Function(int reciter)? reciterName,
+    String Function()? uiLanguage,
     AudioResumeRepository? resumeRepository,
   })  : _reciterName = reciterName,
+        _uiLanguage = uiLanguage,
         _resumeRepository = resumeRepository {
     final saved = _resumeRepository?.load();
     if (saved != null) {
@@ -202,6 +204,7 @@ class AudioController {
   final QfClient client;
   final DownloadManager downloads;
   final String Function(int reciter)? _reciterName;
+  final String Function()? _uiLanguage;
   final AudioResumeRepository? _resumeRepository;
   bool _needsResumeLoad = false;
   bool _wasPlaying = false;
@@ -290,7 +293,9 @@ class AudioController {
         MediaItem(
           id: '$reciter/$chapter',
           album: 'Waraq',
-          title: '${meta.latin} · ${meta.arabic}',
+          title: _uiLanguage?.call() == 'ar'
+              ? meta.arabic
+              : '${meta.latin} · ${meta.arabic}',
           artist: _reciterName?.call(reciter) ?? '',
           artUri: handler.artUri,
           duration: audio.duration,

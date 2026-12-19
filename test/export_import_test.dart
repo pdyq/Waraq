@@ -18,6 +18,7 @@ WaraqExportData _sample() => WaraqExportData(
         secondTranslationEdition: 85,
         playbackSpeed: 1.25,
         highlightColor: 'blue',
+        numeralStyle: NumeralStyle.eastern,
       ),
       bookmarks: const [
         Bookmark(key: '2:255', surah: 2, ayah: 255, page: 42),
@@ -64,6 +65,7 @@ void main() {
     expect(decoded.settings.secondTranslationEdition, 85);
     expect(decoded.settings.playbackSpeed, 1.25);
     expect(decoded.settings.highlightColor, 'blue');
+    expect(decoded.settings.numeralStyle, NumeralStyle.eastern);
 
     expect(decoded.bookmarks.map((b) => b.key), ['2:255', '18:10']);
     expect(decoded.bookmarks.last.page, 293);

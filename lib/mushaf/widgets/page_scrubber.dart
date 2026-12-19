@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/adaptive.dart';
+import '../../app/numerals.dart';
 import '../../l10n/app_localizations.dart';
 
 /// A zoomed ruler-style page scrubber: ticks scroll under a fixed centre needle,
@@ -134,7 +135,7 @@ class _PageScrubberState extends State<PageScrubber>
     final l10n = AppLocalizations.of(context);
     return Semantics(
       label: l10n.page,
-      value: '${_snap(_value.round())}',
+      value: localizeNumerals(context, '${_snap(_value.round())}'),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
@@ -155,6 +156,7 @@ class _PageScrubberState extends State<PageScrubber>
                 step: _step,
                 color: widget.color,
                 active: _dragging || _fling.isAnimating,
+                style: NumeralScope.of(context),
               ),
               child: const SizedBox.expand(),
             ),
@@ -174,6 +176,7 @@ class _RulerPainter extends CustomPainter {
     required this.step,
     required this.color,
     required this.active,
+    required this.style,
   });
 
   final double value;
@@ -183,6 +186,7 @@ class _RulerPainter extends CustomPainter {
   final int step;
   final Color color;
   final bool active;
+  final NumeralStyle style;
 
   static const _valueHeight = 26.0;
   static const _rulerBaseline = 64.0;
@@ -239,7 +243,7 @@ class _RulerPainter extends CustomPainter {
 
     _text(
       canvas,
-      '${_snap(value)}',
+      convertNumerals('${_snap(value)}', style),
       center,
       w,
       16,
@@ -250,11 +254,11 @@ class _RulerPainter extends CustomPainter {
     );
 
     final labelColor = color.withValues(alpha: 0.55);
-    _text(canvas, '${_snap(value + halfSpan)}', 10, w, 12, labelColor,
+    _text(canvas, convertNumerals('${_snap(value + halfSpan)}', style), 10, w, 12, labelColor,
         align: _TextAlignX.left, top: _labelsTop);
-    _text(canvas, '${_snap(value)}', center, w, 12, labelColor,
+    _text(canvas, convertNumerals('${_snap(value)}', style), center, w, 12, labelColor,
         align: _TextAlignX.center, top: _labelsTop);
-    _text(canvas, '${_snap(value - halfSpan)}', w - 10, w, 12, labelColor,
+    _text(canvas, convertNumerals('${_snap(value - halfSpan)}', style), w - 10, w, 12, labelColor,
         align: _TextAlignX.right, top: _labelsTop);
   }
 
@@ -297,7 +301,8 @@ class _RulerPainter extends CustomPainter {
       old.halfSpan != halfSpan ||
       old.step != step ||
       old.color != color ||
-      old.active != active;
+      old.active != active ||
+      old.style != style;
 }
 
 enum _TextAlignX { left, center, right }

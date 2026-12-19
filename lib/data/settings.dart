@@ -6,6 +6,8 @@ enum PaperTheme { paper, sepia, evening, night }
 
 enum AutoSyncInterval { day, week, month, never }
 
+enum NumeralStyle { western, eastern }
+
 extension AutoSyncIntervalX on AutoSyncInterval {
   /// How old the last sync must be before automatic sync runs.
   Duration? get maxAge => switch (this) {
@@ -29,6 +31,7 @@ class WaraqSettings {
     this.reciter = 7,
     this.showGrammarPlaceholder = false,
     this.uiLanguage = 'en',
+    this.numeralStyle = NumeralStyle.western,
     this.gestureHintsSeen = false,
     this.tajweedColors = true,
     this.tajweedMushaf = true,
@@ -52,6 +55,7 @@ class WaraqSettings {
   final int reciter;
   final bool showGrammarPlaceholder;
   final String uiLanguage;
+  final NumeralStyle numeralStyle;
   final bool gestureHintsSeen;
   final bool tajweedColors;
   final bool tajweedMushaf;
@@ -85,6 +89,7 @@ class WaraqSettings {
     int? reciter,
     bool? showGrammarPlaceholder,
     String? uiLanguage,
+    NumeralStyle? numeralStyle,
     bool? gestureHintsSeen,
     bool? tajweedColors,
     bool? tajweedMushaf,
@@ -110,6 +115,7 @@ class WaraqSettings {
       showGrammarPlaceholder:
           showGrammarPlaceholder ?? this.showGrammarPlaceholder,
       uiLanguage: uiLanguage ?? this.uiLanguage,
+      numeralStyle: numeralStyle ?? this.numeralStyle,
       gestureHintsSeen: gestureHintsSeen ?? this.gestureHintsSeen,
       tajweedColors: tajweedColors ?? this.tajweedColors,
       tajweedMushaf: tajweedMushaf ?? this.tajweedMushaf,
@@ -137,6 +143,7 @@ class WaraqSettings {
       reciter: reciter,
       showGrammarPlaceholder: showGrammarPlaceholder,
       uiLanguage: uiLanguage,
+      numeralStyle: numeralStyle,
       gestureHintsSeen: gestureHintsSeen,
       tajweedColors: tajweedColors,
       tajweedMushaf: tajweedMushaf,
@@ -189,6 +196,7 @@ class WaraqSettings {
         'reciter': reciter,
         'showGrammarPlaceholder': showGrammarPlaceholder,
         'uiLanguage': uiLanguage,
+        'numeralStyle': numeralStyle.name,
         'gestureHintsSeen': gestureHintsSeen,
         'tajweedColors': tajweedColors,
         'tajweedMushaf': tajweedMushaf,
@@ -231,6 +239,10 @@ class WaraqSettings {
       showGrammarPlaceholder: json['showGrammarPlaceholder'] as bool? ??
           fallback.showGrammarPlaceholder,
       uiLanguage: json['uiLanguage'] as String? ?? fallback.uiLanguage,
+      numeralStyle: NumeralStyle.values.firstWhere(
+        (value) => value.name == json['numeralStyle'],
+        orElse: () => fallback.numeralStyle,
+      ),
       gestureHintsSeen: json['gestureHintsSeen'] as bool? ??
           fallback.gestureHintsSeen,
       tajweedColors: json['tajweedColors'] as bool? ?? fallback.tajweedColors,

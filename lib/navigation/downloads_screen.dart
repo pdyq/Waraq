@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/adaptive.dart';
 import '../app/app_icons.dart';
+import '../app/labels.dart';
+import '../app/numerals.dart';
 import '../app/providers.dart';
 import '../app/theme.dart';
 import '../audio/download_manager.dart';
@@ -163,7 +165,10 @@ class _ContentDownloadTabState extends ConsumerState<_ContentDownloadTab>
               if (_selecting) ...[
                 Expanded(
                   child: Text(
-                    l10n.selectedCount(selectedCount),
+                    localizeNumerals(
+                      context,
+                      l10n.selectedCount(selectedCount),
+                    ),
                     style: theme.textTheme.bodyMedium,
                   ),
                 ),
@@ -514,7 +519,10 @@ class _RecitationDownloadTabState extends ConsumerState<_RecitationDownloadTab>
               if (_selecting) ...[
                 Expanded(
                   child: Text(
-                    l10n.selectedCount(selectedCount),
+                    localizeNumerals(
+                      context,
+                      l10n.selectedCount(selectedCount),
+                    ),
                     style: theme.textTheme.bodyMedium,
                   ),
                 ),
@@ -792,28 +800,33 @@ class _SurahRow extends StatelessWidget {
           : SizedBox(
               width: 34,
               child: Text(
-                '${surah.number}',
+                formatNumerals(context, surah.number),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
               ),
             ),
-      title: Text(surah.latin),
+      title: Text(surahDisplayName(context, surah.number)),
       subtitle: Row(
         children: [
-          Text(
-            surah.arabic,
-            textDirection: TextDirection.rtl,
-            style: TextStyle(
-              fontFamily: kArabicFontFamily,
-              fontSize: 16,
-              color: scheme.onSurface,
+          if (!isArabicUi(context)) ...[
+            Text(
+              surah.arabic,
+              textDirection: TextDirection.rtl,
+              style: TextStyle(
+                fontFamily: kArabicFontFamily,
+                fontSize: 16,
+                color: scheme.onSurface,
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
+            const SizedBox(width: 8),
+          ],
           Text(
-            '${surah.ayahs} ${l10n.ayah.toLowerCase()}',
+            localizeNumerals(
+              context,
+              '${surah.ayahs} ${l10n.ayah.toLowerCase()}',
+            ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -925,31 +938,36 @@ class _RecitationSurahRow extends StatelessWidget {
           : SizedBox(
               width: 34,
               child: Text(
-                '${surah.number}',
+                formatNumerals(context, surah.number),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
               ),
             ),
-      title: Text(surah.latin),
+      title: Text(surahDisplayName(context, surah.number)),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text(
-                surah.arabic,
-                textDirection: TextDirection.rtl,
-                style: TextStyle(
-                  fontFamily: kArabicFontFamily,
-                  fontSize: 16,
-                  color: scheme.onSurface,
+              if (!isArabicUi(context)) ...[
+                Text(
+                  surah.arabic,
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(
+                    fontFamily: kArabicFontFamily,
+                    fontSize: 16,
+                    color: scheme.onSurface,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
+                const SizedBox(width: 8),
+              ],
               Text(
-                '${surah.ayahs} ${l10n.ayah.toLowerCase()}',
+                localizeNumerals(
+                  context,
+                  '${surah.ayahs} ${l10n.ayah.toLowerCase()}',
+                ),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -978,8 +996,11 @@ class _RecitationSurahRow extends StatelessWidget {
                   Text(
                     current.state == DownloadState.queued
                         ? l10n.downloading
-                        : '${(current.progress * 100).round()}% · '
+                        : localizeNumerals(
+                            context,
+                            '${(current.progress * 100).round()}% · '
                             '${_bytesLabel(current.bytes)}',
+                          ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                       fontSize: 11,
@@ -994,7 +1015,10 @@ class _RecitationSurahRow extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 3),
               child: Text(
-                '${l10n.downloadFailed}: ${current.error}',
+                localizeNumerals(
+                  context,
+                  '${l10n.downloadFailed}: ${current.error}',
+                ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(

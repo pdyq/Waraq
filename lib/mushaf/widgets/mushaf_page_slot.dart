@@ -7,6 +7,7 @@ import '../../ayah/tajweed_colors.dart';
 import '../../app/theme.dart';
 import '../../core/refs.dart';
 import '../../data/highlights.dart';
+import '../../app/numerals.dart';
 import '../../l10n/app_localizations.dart';
 import '../engine/mushaf_engine.dart';
 
@@ -254,7 +255,7 @@ class _PageBodyState extends State<_PageBody> {
             child: IgnorePointer(
               child: Center(
                 child: Text(
-                  '${widget.handle.pageNumber}',
+                  formatNumerals(context, widget.handle.pageNumber),
                   style: TextStyle(
                     fontSize: 11,
                     letterSpacing: 1.4,
@@ -267,8 +268,11 @@ class _PageBodyState extends State<_PageBody> {
         : const SizedBox.shrink();
 
     return Semantics(
-      label: AppLocalizations.of(context)
-          .mushafPageSemantics(widget.handle.pageNumber),
+      label: localizeNumerals(
+        context,
+        AppLocalizations.of(context)
+            .mushafPageSemantics(widget.handle.pageNumber),
+      ),
       child: ClipRect(
         child: Stack(
           fit: StackFit.expand,
@@ -335,7 +339,10 @@ class _PageError extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              AppLocalizations.of(context).pageErrorTitle(page),
+              localizeNumerals(
+                context,
+                AppLocalizations.of(context).pageErrorTitle(page),
+              ),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium,
             ),
