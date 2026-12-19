@@ -153,11 +153,11 @@ separate JSON ARB file under `lib/l10n/`, and adding `app_<code>.arb` +
 
 ## Releasing
 
-1. Bump `version:` in `pubspec.yaml` (e.g. `0.2.0+4`) and update `kWaraqVersion` in
+1. Bump `version:` in `pubspec.yaml` (e.g. `0.3.0+5`) and update `kWaraqVersion` in
    `lib/app/app_info.dart` (shown in About).
 2. Run `./tool/package_release.sh`. It runs analyze/tests, builds the signed release APK and
    an **unsigned** iOS IPA, and writes `dist/Waraq-<version>-beta.{apk,ipa,sha256}`.
-3. Create a GitHub Release, e.g. `v0.2.0-beta`, attach the APK, IPA and SHA-256 file, and note
+3. Create a GitHub Release, e.g. `v0.3.0-beta`, attach the APK, IPA and SHA-256 file, and note
    that the IPA must be sideloaded with AltStore/Sideloadly/Xcode using the user's Apple ID.
 4. Confirm the repository is public before distributing binaries (GPL-3.0), and that the About
    screen carries all attributions (Quran Foundation, Quran Engine, DigitalKhatt, corpus,

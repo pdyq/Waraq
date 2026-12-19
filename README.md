@@ -17,9 +17,16 @@ inside the ayah sheet for word-by-word. Landscape phones and tablets read as a t
 - Chapter recitation audio with follow-along highlighting, ranges, downloads, lock-screen
   controls and background playback
 - Offline mushaf and search; content sync for Quran Foundation translations, tafsir and audio
-- Arabic and English UI, paper/sepia/night themes, system accent color on Android
+- Word-level highlights in a dedicated pen mode (tap for one word, hold and drag for a connected
+  range; yellow, red or blue) plus a Highlights tab in Bookmarks with faded Arabic previews
+- Hifz/repeat playback: repeat ayah or range, times (1/3/5/10/∞), speed, and a hide-text veil
+  that reveals the page while held
+- Pinch-to-immersive fullscreen when chrome is off, an illustrated full-screen gesture guide,
+  and a “Keep screen on” reading toggle
+- Optional second translation shown under the primary translation in the ayah sheet
+- Arabic and English UI, Daylight/Sunset/Evening/Midnight themes, system accent color on Android
 
-## Download (0.2.0 beta)
+## Download (0.3.0 beta)
 
 Beta builds are published on GitHub Releases:
 
