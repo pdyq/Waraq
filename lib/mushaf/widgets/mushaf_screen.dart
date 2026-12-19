@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:paper_curl/paper_curl.dart';
 
 import '../../app/adaptive.dart';
 import '../../app/app_icons.dart';
@@ -34,6 +35,7 @@ class MushafScreen extends ConsumerStatefulWidget {
 
 class _MushafScreenState extends ConsumerState<MushafScreen> {
   PageController? _controller;
+  PageCurlController? _curlController;
   bool? _spreadMode;
   ChromeBarExtents? _barExtents;
   int _followSeq = 0;
@@ -182,11 +184,19 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     _pinchLock.value = false;
     final saved = _pinchStartPage;
     _pinchStartPage = null;
-    final controller = _controller;
-    if (saved == null || controller == null || !controller.hasClients) return;
-    if (controller.page?.round() != _indexOf(saved)) {
-      // Safety net: if anything still nudged the PageView, put it back.
-      _jumpToPageInstant(saved);
+    if (saved == null) return;
+    if (_spreadMode == true) {
+      final controller = _controller;
+      if (controller == null || !controller.hasClients) return;
+      if (controller.page?.round() != _indexOf(saved)) {
+        // Safety net: if anything still nudged the PageView, put it back.
+        _jumpToPageInstant(saved);
+      }
+    } else {
+      final controller = _curlController;
+      if (controller != null && controller.page != _indexOf(saved)) {
+        _jumpToPageInstant(saved);
+      }
     }
   }
 
@@ -355,9 +365,13 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     final targetIndex = spread ? spreadIndexForPage(page) : page - 1;
     if (targetIndex == currentIndex) return;
     ref.read(readerProvider.notifier).setPage(page);
-    final controller = _controller;
-    if (controller != null && controller.hasClients) {
-      controller.jumpToPage(targetIndex);
+    if (spread) {
+      final controller = _controller;
+      if (controller != null && controller.hasClients) {
+        controller.jumpToPage(targetIndex);
+      }
+    } else {
+      _curlController?.jumpToPage(targetIndex);
     }
   }
 
@@ -366,11 +380,34 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     if (existing != null && _spreadMode == spreadMode) return existing;
     final index = spreadMode ? spreadIndexForPage(page) : page - 1;
     final controller = PageController(initialPage: index);
+    final oldCurl = _curlController;
+    _curlController = null;
     _spreadMode = spreadMode;
     _controller = controller;
     if (existing != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => existing.dispose());
     }
+    if (oldCurl != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => oldCurl.dispose());
+    }
+    return controller;
+  }
+
+  PageCurlController _curlControllerFor(int page) {
+    _spreadMode = false;
+    final existingPageController = _controller;
+    if (existingPageController != null) {
+      _controller = null;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => existingPageController.dispose(),
+      );
+    }
+    final existing = _curlController;
+    if (existing != null) return existing;
+    final controller = PageCurlController(
+      initialPage: page.clamp(1, kMadaniPageCount) - 1,
+    );
+    _curlController = controller;
     return controller;
   }
 
@@ -379,6 +416,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       : page.clamp(1, kMadaniPageCount) - 1;
 
   Future<void> _animateToPage(int page) async {
+    if (_spreadMode != true) {
+      _jumpToPageInstant(page);
+      return;
+    }
     final controller = _controller;
     if (controller == null || !controller.hasClients) return;
     _jumpTarget = page;
@@ -397,13 +438,16 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     }
   }
 
-  /// Jumps without the turn animation: used by the chrome so the glass overlay
-  /// is not repainting over a sliding page.
+  /// Jumps without a turn animation (chrome jumps, search/bookmark jumps).
   void _jumpToPageInstant(int page) {
-    final controller = _controller;
-    if (controller == null || !controller.hasClients) return;
     _jumpTarget = page;
-    controller.jumpToPage(_indexOf(page));
+    if (_spreadMode != true) {
+      _curlController?.jumpToPage(_indexOf(page));
+    } else {
+      final controller = _controller;
+      if (controller == null || !controller.hasClients) return;
+      controller.jumpToPage(_indexOf(page));
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_jumpTarget == page) _jumpTarget = null;
     });
@@ -544,7 +588,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                     constraints.maxWidth,
                     constraints.maxHeight,
                   );
-                  final controller = _controllerFor(spreadMode, reader.page);
+                  final controller =
+                      spreadMode ? _controllerFor(true, reader.page) : null;
+                  final curlController =
+                      spreadMode ? null : _curlControllerFor(reader.page);
                   final displayPages = spreadMode
                       ? pagesForSpreadIndex(reader.spreadIndex)
                       : [reader.page];
@@ -557,6 +604,49 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                       audioActive &&
                       !reader.highlightMode &&
                       rangePick == null;
+
+                  void handlePageChanged(int index) {
+                    if (_jumpTarget != null ||
+                        _pinchActive ||
+                        reader.highlightMode) {
+                      return;
+                    }
+                    final page = spreadMode
+                        ? firstPageOfSpreadIndex(index)
+                        : index + 1;
+                    if (ref.read(readerProvider).page == page) return;
+                    _disengageFollow();
+                    if (!spreadMode) {
+                      ref.read(readerProvider.notifier).clearAyah();
+                    }
+                    ref.read(readerProvider.notifier).setPage(page);
+                  }
+
+                  Widget buildSpread(List<int> pages) {
+                    return _SpreadView(
+                      pages: pages,
+                      padTop: padTop,
+                      padBottom: padBottom,
+                      palette: palette,
+                      settings: settings,
+                      chromeVisible: reader.chromeVisible,
+                      activeAyah: reader.activeAyah,
+                      highlights: highlights,
+                      highlightMode: reader.highlightMode,
+                      onToggleChrome: () {
+                        if (!ref.read(readerProvider).highlightMode) {
+                          _registerPageTap();
+                        }
+                      },
+                      onAyahLongPress: (hit) => _openAyah(hit),
+                      onAyahTap: _onAyahTap,
+                      onHighlightTap: _onHighlightTap,
+                      onHighlightDragStart: _onHighlightDragStart,
+                      onHighlightDragUpdate: _onHighlightDragUpdate,
+                      onHighlightDragEnd: _onHighlightDragEnd,
+                    );
+                  }
+
                   return Stack(
                     fit: StackFit.expand,
                     clipBehavior: Clip.none,
@@ -569,71 +659,53 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                           onPointerUp: (event) => _finishPointer(event.pointer),
                           onPointerCancel: (event) =>
                               _finishPointer(event.pointer),
-                          child: NotificationListener<ScrollStartNotification>(
-                            onNotification: (notification) {
-                              if (notification.dragDetails != null &&
-                                  !reader.highlightMode) {
-                                _disengageFollow();
-                                ref.read(readerProvider.notifier).clearAyah();
-                              }
-                              return false;
-                            },
-                            child: PageView.builder(
-                              controller: controller,
-                              reverse: true,
-                              physics: reader.highlightMode
-                                  ? const NeverScrollableScrollPhysics()
-                                  : _PinchLockPhysics(lock: _pinchLock),
-                              itemCount: spreadMode
-                                  ? spreadCount()
-                                  : kMadaniPageCount,
-                              onPageChanged: (index) {
-                                if (_jumpTarget != null ||
-                                    _pinchActive ||
-                                    reader.highlightMode) {
-                                  return;
-                                }
-                                final page = spreadMode
-                                    ? firstPageOfSpreadIndex(index)
-                                    : index + 1;
-                                if (ref.read(readerProvider).page == page) {
-                                  return;
-                                }
-                                _disengageFollow();
-                                ref
-                                    .read(readerProvider.notifier)
-                                    .setPage(page);
-                              },
-                              itemBuilder: (context, index) {
-                                final pages = spreadMode
-                                    ? pagesForSpreadIndex(index)
-                                    : [index + 1];
-                                return _SpreadView(
-                                  pages: pages,
-                                  padTop: padTop,
-                                  padBottom: padBottom,
-                                  palette: palette,
-                                  settings: settings,
-                                  chromeVisible: reader.chromeVisible,
-                                  activeAyah: reader.activeAyah,
-                                  highlights: highlights,
-                                  highlightMode: reader.highlightMode,
-                                  onToggleChrome: () {
-                                    if (!ref.read(readerProvider).highlightMode) {
-                                      _registerPageTap();
+                          child: spreadMode
+                              ? NotificationListener<ScrollStartNotification>(
+                                  onNotification: (notification) {
+                                    if (notification.dragDetails != null &&
+                                        !reader.highlightMode) {
+                                      _disengageFollow();
+                                      ref
+                                          .read(readerProvider.notifier)
+                                          .clearAyah();
                                     }
+                                    return false;
                                   },
-                                  onAyahLongPress: (hit) => _openAyah(hit),
-                                  onAyahTap: _onAyahTap,
-                                  onHighlightTap: _onHighlightTap,
-                                  onHighlightDragStart: _onHighlightDragStart,
-                                  onHighlightDragUpdate:
-                                      _onHighlightDragUpdate,
-                                  onHighlightDragEnd: _onHighlightDragEnd,
-                                );
-                              },
-                            ),
-                          ),
+                                  child: PageView.builder(
+                                    controller: controller,
+                                    reverse: true,
+                                    physics: reader.highlightMode
+                                        ? const NeverScrollableScrollPhysics()
+                                        : _PinchLockPhysics(lock: _pinchLock),
+                                    itemCount: spreadCount(),
+                                    onPageChanged: handlePageChanged,
+                                    itemBuilder: (context, index) => buildSpread(
+                                      pagesForSpreadIndex(index),
+                                    ),
+                                  ),
+                                )
+                              : ValueListenableBuilder<bool>(
+                                  valueListenable: _pinchLock,
+                                  builder: (context, locked, _) {
+                                    return PageCurlView(
+                                      controller: curlController,
+                                      itemCount: kMadaniPageCount,
+                                      pageColor: palette.paper,
+                                      backColor: palette.paper,
+                                      ink: 0.10,
+                                      shadow: 0.85,
+                                      maxRadius: 48,
+                                      duration: const Duration(
+                                        milliseconds: 560,
+                                      ),
+                                      enableGestures:
+                                          !reader.highlightMode && !locked,
+                                      onPageChanged: handlePageChanged,
+                                      itemBuilder: (context, index) =>
+                                          buildSpread([index + 1]),
+                                    );
+                                  },
+                                ),
                         ),
                       ),
                       if (veilVisible)
