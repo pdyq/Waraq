@@ -9,6 +9,23 @@ import 'package:flutter/scheduler.dart';
 import 'curl_geometry.dart';
 import 'page_curl_painter.dart';
 
+/// Touch movements shorter than this many logical pixels are treated as
+/// finger noise and do not move a curl.
+const double curlDragDeadzone = 3;
+
+/// Moves [current] toward [target] by however much [target] lies beyond
+/// [deadzone]. Returns `null` when [target] is within [deadzone] of [current].
+Offset? applyCurlDragDeadzone(
+  Offset current,
+  Offset target, {
+  double deadzone = curlDragDeadzone,
+}) {
+  final diff = target - current;
+  final distance = diff.distance;
+  if (distance <= deadzone) return null;
+  return current + diff * ((distance - deadzone) / distance);
+}
+
 /// Turns the pages of a [PageCurlView] from code.
 class PageCurlController extends ChangeNotifier {
   /// Creates a controller.
@@ -351,9 +368,10 @@ class _PageCurlViewState extends State<PageCurlView>
     // starts off-screen, so it moves twice as fast to reach the finger.
     // dragSensitivity scales both so the page can feel heavier on touch.
     final scale = (turn.forward ? 1.0 : 2.0) * widget.dragSensitivity;
-    setState(() {
-      turn!.touch = turn.touchAtDragStart + Offset(delta.dx * scale, delta.dy);
-    });
+    final target = turn.touchAtDragStart + Offset(delta.dx * scale, delta.dy);
+    final next = applyCurlDragDeadzone(turn.touch, target);
+    if (next == null) return;
+    setState(() => turn!.touch = next);
   }
 
   void _onPanEnd(DragEndDetails details) {
