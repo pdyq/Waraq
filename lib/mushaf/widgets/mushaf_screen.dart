@@ -45,9 +45,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   int? _jumpTarget;
 
   // Highlight drag state.
-  AyahRef? _dragAyah;
+  AyahRef? _dragStartAyah;
   int? _dragStartWord;
-  int? _dragCurrentWord;
+  AyahRef? _dragEndAyah;
+  int? _dragEndWord;
   bool _highlightHintShown = false;
 
   // Immersive pinch state.
@@ -168,49 +169,63 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     final word = hit.ayahWord;
     if (word == null) return;
     setState(() {
-      _dragAyah = hit.ayah;
+      _dragStartAyah = hit.ayah;
       _dragStartWord = word;
-      _dragCurrentWord = word;
+      _dragEndAyah = hit.ayah;
+      _dragEndWord = word;
     });
     HapticFeedback.selectionClick();
   }
 
   void _onHighlightDragUpdate(AyahHit hit, int page) {
-    if (_dragAyah == null) return;
-    if (hit.ayah != _dragAyah) return; // 0.3.0: spans stay within one ayah.
+    if (_dragStartAyah == null) return;
     final word = hit.ayahWord;
-    if (word == null || word == _dragCurrentWord) return;
-    setState(() => _dragCurrentWord = word);
+    if (word == null) return;
+    if (hit.ayah == _dragEndAyah && word == _dragEndWord) return;
+    setState(() {
+      _dragEndAyah = hit.ayah;
+      _dragEndWord = word;
+    });
     HapticFeedback.selectionClick();
   }
 
   void _onHighlightDragEnd(int page) {
-    final ayah = _dragAyah;
-    final start = _dragStartWord;
-    final end = _dragCurrentWord;
-    if (ayah == null || start == null || end == null) return;
-    final (from, to) = normalizedHighlightRange(start, end);
+    final startAyah = _dragStartAyah;
+    final startWord = _dragStartWord;
+    final endAyah = _dragEndAyah;
+    final endWord = _dragEndWord;
+    if (startAyah == null ||
+        startWord == null ||
+        endAyah == null ||
+        endWord == null) {
+      return;
+    }
     ref.read(highlightsProvider.notifier).paintRange(
           page: page,
-          ayah: ayah,
-          a: from,
-          b: to,
+          startAyah: startAyah,
+          startWord: startWord,
+          endAyah: endAyah,
+          endWord: endWord,
           color: activeHighlightColor(ref),
         );
     HapticFeedback.mediumImpact();
     setState(() {
-      _dragAyah = null;
+      _dragStartAyah = null;
       _dragStartWord = null;
-      _dragCurrentWord = null;
+      _dragEndAyah = null;
+      _dragEndWord = null;
     });
   }
 
+  void _clearDragState() {
+    _dragStartAyah = null;
+    _dragStartWord = null;
+    _dragEndAyah = null;
+    _dragEndWord = null;
+  }
+
   void _exitHighlightMode() {
-    setState(() {
-      _dragAyah = null;
-      _dragStartWord = null;
-      _dragCurrentWord = null;
-    });
+    setState(_clearDragState);
     ref.read(readerProvider.notifier).exitHighlightMode();
   }
 
@@ -378,14 +393,18 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                   content: Text(l10n.highlightHint),
                   duration: const Duration(seconds: 3),
                   behavior: SnackBarBehavior.floating,
+                  margin: EdgeInsets.fromLTRB(
+                    16,
+                    0,
+                    16,
+                    MediaQuery.paddingOf(context).bottom + 104,
+                  ),
                 ),
               );
             });
           }
         } else {
-          _dragAyah = null;
-          _dragStartWord = null;
-          _dragCurrentWord = null;
+          _clearDragState();
         }
         if (_veilPeeking) setState(() => _veilPeeking = false);
       }
@@ -601,43 +620,47 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                       ),
                       if (reader.highlightMode) ...[
                         Positioned(
-                          left: 16 + media.left,
-                          bottom: 16 + media.bottom,
-                          child: _HighlightExitButton(
-                            label: l10n.highlightExit,
-                            onTap: _exitHighlightMode,
+                          top: media.top + 2,
+                          right: media.right + 8,
+                          child: HighlightPenButton(
+                            pages: displayPages,
+                            floating: true,
+                            onTap: () {},
                           ),
                         ),
                         Positioned(
-                          right: 16 + media.right,
-                          bottom: 16 + media.bottom,
-                          child: _HighlightPenButton(
-                            color: activeHighlightColor(ref),
-                            label: l10n.highlightOptions,
-                            onLongPress: () => showHighlightOptions(
-                              context,
-                              ref,
-                              displayPages,
+                          left: 0,
+                          right: 0,
+                          bottom: media.bottom + 24,
+                          child: Center(
+                            child: _HighlightExitButton(
+                              label: l10n.highlightExit,
+                              onTap: _exitHighlightMode,
                             ),
                           ),
                         ),
-                        if (_dragAyah != null &&
+                        if (_dragStartAyah != null &&
                             _dragStartWord != null &&
-                            _dragCurrentWord != null)
+                            _dragEndAyah != null &&
+                            _dragEndWord != null)
                           Positioned(
                             top: 12 + media.top,
                             left: 0,
                             right: 0,
                             child: Center(
                               child: _HighlightRangePill(
-                                from: normalizedHighlightRange(
-                                  _dragStartWord!,
-                                  _dragCurrentWord!,
-                                ).$1,
-                                to: normalizedHighlightRange(
-                                  _dragStartWord!,
-                                  _dragCurrentWord!,
-                                ).$2,
+                                label: _dragStartAyah == _dragEndAyah
+                                    ? (normalizedHighlightRange(
+                                              _dragStartWord!,
+                                              _dragEndWord!,
+                                            ).$1 ==
+                                            normalizedHighlightRange(
+                                              _dragStartWord!,
+                                              _dragEndWord!,
+                                            ).$2
+                                        ? '${_dragStartWord!}'
+                                        : '${normalizedHighlightRange(_dragStartWord!, _dragEndWord!).$1}–${normalizedHighlightRange(_dragStartWord!, _dragEndWord!).$2}')
+                                    : '${_dragStartAyah!.ayah}:${_dragStartWord!}–${_dragEndAyah!.ayah}:${_dragEndWord!}',
                               ),
                             ),
                           ),
@@ -1040,55 +1063,10 @@ class _HighlightExitButton extends StatelessWidget {
   }
 }
 
-class _HighlightPenButton extends StatelessWidget {
-  const _HighlightPenButton({
-    required this.color,
-    required this.label,
-    required this.onLongPress,
-  });
-
-  final HighlightColor color;
-  final String label;
-  final VoidCallback onLongPress;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      onLongPress: onLongPress,
-      child: Tooltip(
-        message: label,
-        child: Material(
-          color: highlightSwatchColor(color).withValues(alpha: 0.92),
-          shape: const CircleBorder(),
-          elevation: 4,
-          shadowColor: Colors.black.withValues(alpha: 0.35),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onLongPress: onLongPress,
-            onTap: () {},
-            child: SizedBox(
-              width: 52,
-              height: 52,
-              child: Icon(
-                AppIcons.highlight,
-                size: 25,
-                color: Colors.black.withValues(alpha: 0.78),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _HighlightRangePill extends StatelessWidget {
-  const _HighlightRangePill({required this.from, required this.to});
+  const _HighlightRangePill({required this.label});
 
-  final int from;
-  final int to;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -1108,7 +1086,7 @@ class _HighlightRangePill extends StatelessWidget {
         ],
       ),
       child: Text(
-        from == to ? '$from' : '$from–$to',
+        label,
         style: TextStyle(
           fontSize: 12.5,
           fontWeight: FontWeight.w600,

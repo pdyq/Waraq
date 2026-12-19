@@ -6,6 +6,7 @@ import '../app/app_icons.dart';
 import '../app/labels.dart';
 import '../app/providers.dart';
 import '../app/theme.dart';
+import '../content/content_repository.dart';
 import '../core/refs.dart';
 import '../data/bookmarks.dart';
 import '../data/highlights.dart';
@@ -161,22 +162,22 @@ class _BookmarksTab extends ConsumerWidget {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
-                        leading: SizedBox(
-                          width: 92,
-                          child: _ArabicFade(text: arabic, fontSize: 19),
-                        ),
+                        isThreeLine: true,
                         title: Text(
                           surahDisplayName(context, bookmark.surah),
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
-                        subtitle: Text(
-                          '${l10n.ayah} ${bookmark.ayah} · '
-                          '${l10n.page} ${bookmark.page}',
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${bookmark.surah}:${bookmark.ayah}'),
+                            const SizedBox(height: 2),
+                            Text('${l10n.page} ${bookmark.page}'),
+                          ],
                         ),
-                        trailing: Icon(
-                          Icons.drag_handle_rounded,
-                          color: scheme.onSurfaceVariant,
-                          size: 21,
+                        trailing: SizedBox(
+                          width: 108,
+                          child: _ArabicFade(text: arabic, fontSize: 19),
                         ),
                         onTap: () => _open(context, ref, bookmark),
                       ),
@@ -206,13 +207,29 @@ class _HighlightsTab extends ConsumerWidget {
     Navigator.of(context).pop();
   }
 
-  String _words(HighlightSpan highlight, String ayahText) {
-    if (ayahText.trim().isEmpty) return '';
-    final words = ayahText.trim().split(RegExp(r'\s+'));
-    final start = (highlight.startWord - 1).clamp(0, words.length);
-    final end = highlight.endWord.clamp(0, words.length);
-    if (start >= end) return ayahText;
-    return words.sublist(start, end).join(' ');
+  String _snippet(
+    ContentRepository repository,
+    HighlightSpan highlight,
+  ) {
+    final startText = repository.ayahText(highlight.ayahKey);
+    if (startText.trim().isEmpty) return '';
+    final startWords = startText.trim().split(RegExp(r'\s+'));
+    if (!highlight.spansAyahs) {
+      final start = (highlight.startWord - 1).clamp(0, startWords.length);
+      final end = highlight.endWord.clamp(0, startWords.length);
+      if (start >= end) return startText;
+      return startWords.sublist(start, end).join(' ');
+    }
+    final endText = repository.ayahText(highlight.endAyahKey);
+    if (endText.trim().isEmpty) return startText;
+    final endWords = endText.trim().split(RegExp(r'\s+'));
+    final first = startWords
+        .sublist((highlight.startWord - 1).clamp(0, startWords.length))
+        .join(' ');
+    final last = endWords
+        .sublist(0, highlight.endWord.clamp(0, endWords.length))
+        .join(' ');
+    return '$first $last'.trim();
   }
 
   @override
@@ -262,7 +279,7 @@ class _HighlightsTab extends ConsumerWidget {
       itemBuilder: (context, index) {
         final highlight = highlights[index];
         final ayahText = repository.ayahText(highlight.ayahKey);
-        final snippet = _words(highlight, ayahText);
+        final snippet = _snippet(repository, highlight);
         return Dismissible(
           key: ValueKey('highlight-${highlight.id}'),
           direction: swipeLeft,
@@ -299,32 +316,39 @@ class _HighlightsTab extends ConsumerWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
+                isThreeLine: true,
                 leading: Container(
                   width: 6,
-                  height: 42,
+                  height: 48,
                   decoration: BoxDecoration(
                     color: highlightSwatchColor(highlight.color),
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
                 title: Text(
-                  '${surahDisplayName(context, highlight.surah)} · '
-                  '${l10n.ayah} ${highlight.ayah}'
-                  '${highlight.isRange ? ' · ${highlight.startWord}–${highlight.endWord}' : ''}',
+                  surahDisplayName(context, highlight.surah),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                subtitle: _ArabicFade(
-                  text: snippet.isEmpty ? ayahText : snippet,
-                  fontSize: 17,
-                  width: double.infinity,
-                  alignment: AlignmentDirectional.centerStart,
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      highlight.spansAyahs
+                          ? '${highlight.surah}:${highlight.ayah}–${highlight.endAyah}'
+                          : '${highlight.surah}:${highlight.ayah}',
+                    ),
+                    const SizedBox(height: 2),
+                    Text('${l10n.page} ${highlight.page}'),
+                  ],
                 ),
-                trailing: Icon(
-                  AppIcons.chevronForward,
-                  color: scheme.onSurfaceVariant,
-                  size: 18,
+                trailing: SizedBox(
+                  width: 102,
+                  child: _ArabicFade(
+                    text: snippet.isEmpty ? ayahText : snippet,
+                    fontSize: 18,
+                  ),
                 ),
                 onTap: () => _open(context, ref, highlight),
               ),
@@ -342,22 +366,16 @@ class _ArabicFade extends StatelessWidget {
   const _ArabicFade({
     required this.text,
     required this.fontSize,
-    this.width,
-    this.alignment = AlignmentDirectional.centerStart,
   });
 
   final String text;
   final double fontSize;
-  final double? width;
-  final AlignmentGeometry alignment;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      width: width,
-      child: Align(
-        alignment: alignment,
+    return Align(
+        alignment: AlignmentDirectional.centerEnd,
         child: ShaderMask(
           blendMode: BlendMode.dstIn,
           shaderCallback: (bounds) => const LinearGradient(
@@ -381,7 +399,6 @@ class _ArabicFade extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }

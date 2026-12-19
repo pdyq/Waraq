@@ -166,7 +166,16 @@ class _PageBodyState extends State<_PageBody> {
   void _syncUserHighlights() {
     final signature = <Object?>[
       for (final highlight in widget.highlights)
-        (highlight.id, highlight.startWord, highlight.endWord, highlight.color),
+        (
+          highlight.id,
+          highlight.surah,
+          highlight.ayah,
+          highlight.startWord,
+          highlight.endSurah,
+          highlight.endAyah,
+          highlight.endWord,
+          highlight.color,
+        ),
     ];
     if (_appliedHighlights != null &&
         listEquals(_appliedHighlights, signature)) {
@@ -178,6 +187,7 @@ class _PageBodyState extends State<_PageBody> {
           id: highlight.id,
           ayah: AyahRef(highlight.surah, highlight.ayah),
           startWord: highlight.startWord,
+          endAyah: AyahRef(highlight.endSurah, highlight.endAyah),
           endWord: highlight.endWord,
           bandHex: highlight.color.bandHex,
         ),

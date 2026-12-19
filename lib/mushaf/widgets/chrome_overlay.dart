@@ -339,14 +339,10 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
         GoRouter.of(context).push('/bookmarks');
       },
     );
-    final highlightAction = _TopIconAction(
-      tooltip: l10n.highlight,
-      icon: AppIcons.highlight,
-      color: textColor,
-      onPressed: () {
-        ref.read(readerProvider.notifier).enterHighlightMode();
-      },
-      onLongPress: () => showHighlightOptions(context, ref, widget.pages),
+    final highlightAction = HighlightPenButton(
+      pages: widget.pages,
+      iconColor: textColor,
+      onTap: () => ref.read(readerProvider.notifier).enterHighlightMode(),
     );
     if (large) {
       return Row(
@@ -1047,14 +1043,12 @@ class _TopIconAction extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.onPressed,
-    this.onLongPress,
   });
 
   final String tooltip;
   final IconData icon;
   final Color color;
   final VoidCallback onPressed;
-  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -1063,32 +1057,25 @@ class _TopIconAction extends StatelessWidget {
         button: true,
         label: tooltip,
         onTap: onPressed,
-        onLongPress: onLongPress,
         child: ExcludeSemantics(
-          child: GestureDetector(
-            onLongPress: onLongPress,
-            child: CupertinoButton(
-              padding: const EdgeInsets.all(6),
-              minSize: 32,
-              pressedOpacity: 0.35,
-              onPressed: onPressed,
-              child: Icon(icon, color: color, size: 21),
-            ),
+          child: CupertinoButton(
+            padding: const EdgeInsets.all(6),
+            minSize: 32,
+            pressedOpacity: 0.35,
+            onPressed: onPressed,
+            child: Icon(icon, color: color, size: 21),
           ),
         ),
       );
     }
-    return GestureDetector(
-      onLongPress: onLongPress,
-      child: IconButton(
-        tooltip: tooltip,
-        padding: const EdgeInsets.all(6),
-        constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-        iconSize: 21,
-        color: color,
-        onPressed: onPressed,
-        icon: Icon(icon),
-      ),
+    return IconButton(
+      tooltip: tooltip,
+      padding: const EdgeInsets.all(6),
+      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+      iconSize: 21,
+      color: color,
+      onPressed: onPressed,
+      icon: Icon(icon),
     );
   }
 }

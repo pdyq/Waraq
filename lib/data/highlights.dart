@@ -23,9 +23,10 @@ extension HighlightColorX on HighlightColor {
       );
 }
 
-/// One highlight entry: a continuous span of words inside a single ayah.
+/// One highlight entry: a continuous span of words in Quran reading order.
 /// A tap creates a one-word span; a hold-drag creates one span. Separate taps
-/// stay separate entries even when their words are adjacent.
+/// stay separate entries even when their words are adjacent. A drag may cross
+/// ayah boundaries (for example dragging right-to-left on an RTL line).
 @immutable
 class HighlightSpan {
   const HighlightSpan({
@@ -34,6 +35,8 @@ class HighlightSpan {
     required this.surah,
     required this.ayah,
     required this.startWord,
+    required this.endSurah,
+    required this.endAyah,
     required this.endWord,
     required this.color,
     required this.createdAt,
@@ -41,19 +44,37 @@ class HighlightSpan {
 
   final int id;
   final int page;
+
+  /// Start of the span (1-based words inside the ayah).
   final int surah;
   final int ayah;
-
-  /// 1-based word positions inside the ayah, inclusive.
   final int startWord;
+
+  /// End of the span, inclusive.
+  final int endSurah;
+  final int endAyah;
   final int endWord;
+
   final HighlightColor color;
   final int createdAt;
 
   String get ayahKey => '$surah:$ayah';
-  bool get isRange => startWord != endWord;
-  bool coversWord(int word) => word >= startWord && word <= endWord;
-  bool overlaps(int start, int end) => !(endWord < start || startWord > end);
+  String get endAyahKey => '$endSurah:$endAyah';
+
+  bool get isRange =>
+      startWord != endWord || surah != endSurah || ayah != endAyah;
+
+  bool get spansAyahs => surah != endSurah || ayah != endAyah;
+
+  bool coversWord(int surah, int ayah, int word) {
+    return compareWordPos(surah, ayah, word, this.surah, this.ayah, startWord) >= 0 &&
+        compareWordPos(surah, ayah, word, endSurah, endAyah, endWord) <= 0;
+  }
+
+  bool overlapsWords(int s1, int a1, int w1, int s2, int a2, int w2) {
+    return compareWordPos(s1, a1, w1, endSurah, endAyah, endWord) <= 0 &&
+        compareWordPos(s2, a2, w2, surah, ayah, startWord) >= 0;
+  }
 
   HighlightSpan copyWith({
     int? id,
@@ -68,6 +89,8 @@ class HighlightSpan {
       surah: surah,
       ayah: ayah,
       startWord: startWord ?? this.startWord,
+      endSurah: endSurah,
+      endAyah: endAyah,
       endWord: endWord ?? this.endWord,
       color: color ?? this.color,
       createdAt: createdAt,
@@ -76,22 +99,71 @@ class HighlightSpan {
 
   @override
   String toString() =>
-      'HighlightSpan($id $surah:$ayah $startWord-$endWord ${color.name} p$page)';
+      'HighlightSpan($id $surah:$ayah $startWord - $endSurah:$endAyah $endWord ${color.name} p$page)';
+}
+
+/// Lexicographic reading order across surah, ayah and word.
+int compareWordPos(int s1, int a1, int w1, int s2, int a2, int w2) {
+  if (s1 != s2) return s1.compareTo(s2);
+  if (a1 != a2) return a1.compareTo(a2);
+  return w1.compareTo(w2);
 }
 
 /// Normalises a dragged range. Direction does not matter: dragging from word 4
-/// back to word 2 gives 2–4.
+/// back to word 2 gives 2–4, and dragging across ayahs orders the endpoints in
+/// reading order.
 (int, int) normalizedHighlightRange(int a, int b) => a <= b ? (a, b) : (b, a);
+
+({
+  int surah,
+  int ayah,
+  int startWord,
+  int endSurah,
+  int endAyah,
+  int endWord,
+}) normalizeHighlightSpan({
+  required int startSurah,
+  required int startAyah,
+  required int startWord,
+  required int endSurah,
+  required int endAyah,
+  required int endWord,
+}) {
+  final forward =
+      compareWordPos(startSurah, startAyah, startWord, endSurah, endAyah, endWord) <= 0;
+  if (forward) {
+    return (
+      surah: startSurah,
+      ayah: startAyah,
+      startWord: startWord,
+      endSurah: endSurah,
+      endAyah: endAyah,
+      endWord: endWord,
+    );
+  }
+  return (
+    surah: endSurah,
+    ayah: endAyah,
+    startWord: endWord,
+    endSurah: startSurah,
+    endAyah: startAyah,
+    endWord: startWord,
+  );
+}
 
 class HighlightRepository {
   HighlightRepository(this.db);
 
   final WaraqDb db;
 
+  static const _columns =
+      'id, page, surah, ayah, start_word, end_surah, end_ayah, end_word, '
+      'color, created_at';
+
   List<HighlightSpan> all() {
     final rows = db.db.select(
-      'SELECT id, page, surah, ayah, start_word, end_word, color, created_at '
-      'FROM highlights ORDER BY page, surah, ayah, start_word, id',
+      'SELECT $_columns FROM highlights '
+      'ORDER BY page, surah, ayah, start_word, id',
     );
     return rows.map(_fromRow).toList(growable: false);
   }
@@ -103,8 +175,7 @@ class HighlightRepository {
     if (list.isEmpty) return const [];
     final placeholders = List.filled(list.length, '?').join(',');
     final rows = db.db.select(
-      'SELECT id, page, surah, ayah, start_word, end_word, color, created_at '
-      'FROM highlights WHERE page IN ($placeholders) '
+      'SELECT $_columns FROM highlights WHERE page IN ($placeholders) '
       'ORDER BY surah, ayah, start_word, id',
       list,
     );
@@ -121,38 +192,68 @@ class HighlightRepository {
     required int word,
     required HighlightColor color,
   }) {
-    final rows = db.db.select(
-      'SELECT id, page, surah, ayah, start_word, end_word, color, created_at '
-      'FROM highlights WHERE surah = ? AND ayah = ? '
-      'AND start_word <= ? AND end_word >= ? ORDER BY id LIMIT 1',
-      [surah, ayah, word, word],
-    );
-    if (rows.isNotEmpty) {
-      final existing = _fromRow(rows.first);
-      db.db.execute('DELETE FROM highlights WHERE id = ?', [existing.id]);
-      return existing;
+    for (final existing in all()) {
+      if (existing.coversWord(surah, ayah, word)) {
+        db.db.execute('DELETE FROM highlights WHERE id = ?', [existing.id]);
+        return existing;
+      }
     }
-    _insert(page, surah, ayah, word, word, color);
+    _insert(
+      page: page,
+      surah: surah,
+      ayah: ayah,
+      startWord: word,
+      endSurah: surah,
+      endAyah: ayah,
+      endWord: word,
+      color: color,
+    );
     return null;
   }
 
-  /// Hold-drag: paints one connected span over [a]..[b] (inclusive) and
-  /// replaces any existing spans in the same ayah that overlap it.
+  /// Hold-drag: paints one connected span from start to end (inclusive,
+  /// either direction, possibly across ayahs) and replaces anything overlapping
+  /// it in reading order.
   HighlightSpan paintRange({
     required int page,
-    required int surah,
-    required int ayah,
-    required int a,
-    required int b,
+    required int startSurah,
+    required int startAyah,
+    required int startWord,
+    required int endSurah,
+    required int endAyah,
+    required int endWord,
     required HighlightColor color,
   }) {
-    final (start, end) = normalizedHighlightRange(a, b);
-    db.db.execute(
-      'DELETE FROM highlights WHERE surah = ? AND ayah = ? '
-      'AND NOT (end_word < ? OR start_word > ?)',
-      [surah, ayah, start, end],
+    final range = normalizeHighlightSpan(
+      startSurah: startSurah,
+      startAyah: startAyah,
+      startWord: startWord,
+      endSurah: endSurah,
+      endAyah: endAyah,
+      endWord: endWord,
     );
-    return _insert(page, surah, ayah, start, end, color);
+    for (final existing in all()) {
+      if (existing.overlapsWords(
+        range.surah,
+        range.ayah,
+        range.startWord,
+        range.endSurah,
+        range.endAyah,
+        range.endWord,
+      )) {
+        db.db.execute('DELETE FROM highlights WHERE id = ?', [existing.id]);
+      }
+    }
+    return _insert(
+      page: page,
+      surah: range.surah,
+      ayah: range.ayah,
+      startWord: range.startWord,
+      endSurah: range.endSurah,
+      endAyah: range.endAyah,
+      endWord: range.endWord,
+      color: color,
+    );
   }
 
   int remove(int id) {
@@ -168,19 +269,31 @@ class HighlightRepository {
     return db.db.updatedRows;
   }
 
-  HighlightSpan _insert(
-    int page,
-    int surah,
-    int ayah,
-    int start,
-    int end,
-    HighlightColor color,
-  ) {
+  HighlightSpan _insert({
+    required int page,
+    required int surah,
+    required int ayah,
+    required int startWord,
+    required int endSurah,
+    required int endAyah,
+    required int endWord,
+    required HighlightColor color,
+  }) {
     final now = DateTime.now().millisecondsSinceEpoch;
     db.db.execute(
-      'INSERT INTO highlights (page, surah, ayah, start_word, end_word, color, created_at) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [page, surah, ayah, start, end, color.id, now],
+      'INSERT INTO highlights (page, surah, ayah, start_word, end_surah, end_ayah, end_word, color, created_at) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        page,
+        surah,
+        ayah,
+        startWord,
+        endSurah,
+        endAyah,
+        endWord,
+        color.id,
+        now,
+      ],
     );
     final id = db.db.lastInsertRowId;
     return HighlightSpan(
@@ -188,21 +301,29 @@ class HighlightRepository {
       page: page,
       surah: surah,
       ayah: ayah,
-      startWord: start,
-      endWord: end,
+      startWord: startWord,
+      endSurah: endSurah,
+      endAyah: endAyah,
+      endWord: endWord,
       color: color,
       createdAt: now,
     );
   }
 
-  HighlightSpan _fromRow(Row row) => HighlightSpan(
-        id: row['id'] as int,
-        page: row['page'] as int,
-        surah: row['surah'] as int,
-        ayah: row['ayah'] as int,
-        startWord: row['start_word'] as int,
-        endWord: row['end_word'] as int,
-        color: HighlightColorX.parse(row['color'] as String?),
-        createdAt: row['created_at'] as int,
-      );
+  HighlightSpan _fromRow(Row row) {
+    final surah = row['surah'] as int;
+    final ayah = row['ayah'] as int;
+    return HighlightSpan(
+      id: row['id'] as int,
+      page: row['page'] as int,
+      surah: surah,
+      ayah: ayah,
+      startWord: row['start_word'] as int,
+      endSurah: (row['end_surah'] as int?) ?? surah,
+      endAyah: (row['end_ayah'] as int?) ?? ayah,
+      endWord: row['end_word'] as int,
+      color: HighlightColorX.parse(row['color'] as String?),
+      createdAt: row['created_at'] as int,
+    );
+  }
 }

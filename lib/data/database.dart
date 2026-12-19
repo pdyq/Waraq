@@ -5,7 +5,7 @@ class WaraqDb {
 
   final Database db;
 
-  static const int schemaVersion = 8;
+  static const int schemaVersion = 9;
 
   static WaraqDb open(String path) {
     final db = sqlite3.open(path);
@@ -154,6 +154,17 @@ class WaraqDb {
       }
       if (!downloadColumns.any((row) => row['name'] == 'error')) {
         db.execute('ALTER TABLE downloads ADD COLUMN error TEXT;');
+      }
+      final highlightColumns = db.select('PRAGMA table_info(highlights);');
+      if (highlightColumns.isNotEmpty) {
+        if (!highlightColumns.any((row) => row['name'] == 'end_surah')) {
+          db.execute('ALTER TABLE highlights ADD COLUMN end_surah INTEGER;');
+          db.execute('UPDATE highlights SET end_surah = surah WHERE end_surah IS NULL;');
+        }
+        if (!highlightColumns.any((row) => row['name'] == 'end_ayah')) {
+          db.execute('ALTER TABLE highlights ADD COLUMN end_ayah INTEGER;');
+          db.execute('UPDATE highlights SET end_ayah = ayah WHERE end_ayah IS NULL;');
+        }
       }
       db.execute('''
         CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(

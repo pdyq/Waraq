@@ -75,6 +75,7 @@ class MushafUserHighlight {
     required this.id,
     required this.ayah,
     required this.startWord,
+    required this.endAyah,
     required this.endWord,
     required this.bandHex,
   });
@@ -82,6 +83,7 @@ class MushafUserHighlight {
   final int id;
   final AyahRef ayah;
   final int startWord;
+  final AyahRef endAyah;
   final int endWord;
   final String bandHex;
 }

@@ -477,6 +477,12 @@ class _QvpPageHandle implements MushafPageHandle {
     _highlights.clear();
   }
 
+  static int _compareWordPos(int s1, int a1, int w1, int s2, int a2, int w2) {
+    if (s1 != s2) return s1.compareTo(s2);
+    if (a1 != a2) return a1.compareTo(a2);
+    return w1.compareTo(w2);
+  }
+
   @override
   void setUserHighlights(List<MushafUserHighlight> highlights) {
     if (page.isDisposed) return;
@@ -488,10 +494,25 @@ class _QvpPageHandle implements MushafPageHandle {
     for (final highlight in highlights) {
       final indices = <int>[];
       for (final info in page.words) {
-        if (info.surah == highlight.ayah.surah &&
-            info.ayah == highlight.ayah.ayah &&
-            info.word >= highlight.startWord &&
-            info.word <= highlight.endWord) {
+        final afterStart = _compareWordPos(
+              info.surah,
+              info.ayah,
+              info.word,
+              highlight.ayah.surah,
+              highlight.ayah.ayah,
+              highlight.startWord,
+            ) >=
+            0;
+        final beforeEnd = _compareWordPos(
+              info.surah,
+              info.ayah,
+              info.word,
+              highlight.endAyah.surah,
+              highlight.endAyah.ayah,
+              highlight.endWord,
+            ) <=
+            0;
+        if (afterStart && beforeEnd) {
           indices.add(info.index);
         }
       }

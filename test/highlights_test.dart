@@ -2,6 +2,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:waraq/data/database.dart';
 import 'package:waraq/data/highlights.dart';
 
+HighlightSpan paintSameAyah(
+  HighlightRepository repo, {
+  required int page,
+  required int surah,
+  required int ayah,
+  required int a,
+  required int b,
+  required HighlightColor color,
+}) {
+  return repo.paintRange(
+    page: page,
+    startSurah: surah,
+    startAyah: ayah,
+    startWord: a,
+    endSurah: surah,
+    endAyah: ayah,
+    endWord: b,
+    color: color,
+  );
+}
+
 void main() {
   group('HighlightRepository', () {
     late WaraqDb db;
@@ -61,7 +82,8 @@ void main() {
     });
 
     test('drag paints one connected span in reading order either direction', () {
-      final span = repo.paintRange(
+      final span = paintSameAyah(
+        repo,
         page: 3,
         surah: 2,
         ayah: 255,
@@ -73,6 +95,44 @@ void main() {
       expect(span.endWord, 7);
       expect(span.isRange, isTrue);
       expect(repo.all(), hasLength(1));
+    });
+
+    test('drag right-to-left across an ayah boundary paints one span', () {
+      final span = repo.paintRange(
+        page: 2,
+        startSurah: 2,
+        startAyah: 2,
+        startWord: 8,
+        endSurah: 2,
+        endAyah: 3,
+        endWord: 4,
+        color: HighlightColor.yellow,
+      );
+      expect(span.surah, 2);
+      expect(span.ayah, 2);
+      expect(span.startWord, 8);
+      expect(span.endSurah, 2);
+      expect(span.endAyah, 3);
+      expect(span.endWord, 4);
+      expect(span.spansAyahs, isTrue);
+      expect(repo.all(), hasLength(1));
+    });
+
+    test('reverse drag across ayahs normalizes to reading order', () {
+      final span = repo.paintRange(
+        page: 2,
+        startSurah: 2,
+        startAyah: 3,
+        startWord: 4,
+        endSurah: 2,
+        endAyah: 2,
+        endWord: 8,
+        color: HighlightColor.yellow,
+      );
+      expect(span.ayah, 2);
+      expect(span.startWord, 8);
+      expect(span.endAyah, 3);
+      expect(span.endWord, 4);
     });
 
     test('drag replaces overlapping highlights and keeps unrelated ones', () {
@@ -90,7 +150,8 @@ void main() {
         word: 8,
         color: HighlightColor.red,
       );
-      repo.paintRange(
+      paintSameAyah(
+        repo,
         page: 3,
         surah: 2,
         ayah: 255,
@@ -103,8 +164,9 @@ void main() {
       expect(all[1].color, HighlightColor.blue);
     });
 
-    test('tapping any word inside a multi-word span removes the whole entry', () {
-      repo.paintRange(
+    test('tapping any word inside a span removes the whole entry', () {
+      paintSameAyah(
+        repo,
         page: 3,
         surah: 2,
         ayah: 255,
@@ -121,6 +183,28 @@ void main() {
       );
       expect(removed?.startWord, 2);
       expect(removed?.endWord, 5);
+      expect(repo.all(), isEmpty);
+    });
+
+    test('tapping a word in the second ayah removes a cross-ayah entry', () {
+      repo.paintRange(
+        page: 2,
+        startSurah: 2,
+        startAyah: 2,
+        startWord: 8,
+        endSurah: 2,
+        endAyah: 3,
+        endWord: 4,
+        color: HighlightColor.yellow,
+      );
+      final removed = repo.toggleWord(
+        page: 2,
+        surah: 2,
+        ayah: 3,
+        word: 2,
+        color: HighlightColor.yellow,
+      );
+      expect(removed, isNotNull);
       expect(repo.all(), isEmpty);
     });
 
@@ -155,5 +239,11 @@ void main() {
     expect(normalizedHighlightRange(5, 2), (2, 5));
     expect(normalizedHighlightRange(2, 5), (2, 5));
     expect(normalizedHighlightRange(3, 3), (3, 3));
+  });
+
+  test('compareWordPos orders surah, ayah, word', () {
+    expect(compareWordPos(2, 3, 1, 2, 2, 9), greaterThan(0));
+    expect(compareWordPos(1, 7, 9, 2, 1, 1), lessThan(0));
+    expect(compareWordPos(2, 3, 1, 2, 3, 2), lessThan(0));
   });
 }

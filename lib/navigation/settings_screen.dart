@@ -243,15 +243,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   .read(settingsProvider.notifier)
                   .setTranslationEdition(id),
             ),
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.compare),
-              padding: _kRowPadding,
-              title: Text(l10n.secondTranslation),
-              trailing: SizedBox(
-                width: 156,
-                child: const _SecondTranslationMenu(),
-              ),
-            ),
+            const _SecondTranslationTile(),
             _CupertinoEditionTile(
               kind: 'tafsir',
               icon: AppIcons.article,
@@ -458,17 +450,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ),
         _Section(
           title: l10n.translation,
-          child: _EditionDropdown(
-            kind: 'translation',
-            value: settings.translationEdition,
-            onChanged: (id) => ref
-                .read(settingsProvider.notifier)
-                .setTranslationEdition(id),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _EditionDropdown(
+                kind: 'translation',
+                value: settings.translationEdition,
+                onChanged: (id) => ref
+                    .read(settingsProvider.notifier)
+                    .setTranslationEdition(id),
+              ),
+              const SizedBox(height: 8),
+              const _SecondTranslationTile(),
+            ],
           ),
-        ),
-        _Section(
-          title: l10n.secondTranslation,
-          child: const _SecondTranslationMenu(),
         ),
         _Section(
           title: l10n.tafsir,
@@ -1018,12 +1013,16 @@ class _ChoiceSheet<T> extends StatefulWidget {
     required this.values,
     required this.labelOf,
     required this.initialIndex,
+    this.noneLabel,
+    this.cancelValue,
   });
 
   final String title;
   final List<T> values;
   final String Function(T value) labelOf;
   final int initialIndex;
+  final String? noneLabel;
+  final Object? cancelValue;
 
   @override
   State<_ChoiceSheet<T>> createState() => _ChoiceSheetState<T>();
@@ -1078,7 +1077,20 @@ class _ChoiceSheetState<T> extends State<_ChoiceSheet<T>> {
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Row(
                         children: [
-                          const SizedBox(width: 64),
+                          SizedBox(
+                            width: 64,
+                            child: widget.noneLabel == null
+                                ? null
+                                : CupertinoButton(
+                                    padding: EdgeInsets.zero,
+                                    onPressed: () => Navigator.of(context)
+                                        .pop(_choiceNone),
+                                    child: Text(
+                                      widget.noneLabel!,
+                                      textAlign: TextAlign.left,
+                                    ),
+                                  ),
+                          ),
                           Expanded(
                             child: Text(
                               widget.title,
@@ -1092,7 +1104,8 @@ class _ChoiceSheetState<T> extends State<_ChoiceSheet<T>> {
                             width: 64,
                             child: CupertinoButton(
                               padding: EdgeInsets.zero,
-                              onPressed: () => Navigator.of(context).pop(),
+                              onPressed: () => Navigator.of(context)
+                                  .pop(widget.cancelValue),
                               child: Text(
                                 MaterialLocalizations.of(context)
                                     .cancelButtonLabel,
@@ -1167,30 +1180,219 @@ class _ChoiceSheetState<T> extends State<_ChoiceSheet<T>> {
   }
 }
 
-class _SecondTranslationMenu extends ConsumerWidget {
-  const _SecondTranslationMenu();
+const Object _choiceNone = Object();
+const Object _choiceCancelled = Object();
+
+class _SecondTranslationTile extends ConsumerWidget {
+  const _SecondTranslationTile();
+
+  Future<void> _pick(
+    BuildContext context,
+    WidgetRef ref,
+    List<Edition> list,
+    Edition? current,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    if (list.isEmpty) return;
+    final languages = editionLanguages(list);
+    final currentLanguage =
+        current == null ? null : languageKey(current.language);
+    final language = await _showChoiceAllowingNone<String>(
+      context,
+      title: l10n.language,
+      values: languages,
+      labelOf: languageLabel,
+      initialIndex: currentLanguage == null
+          ? 0
+          : languages.indexOf(currentLanguage).clamp(0, languages.length - 1),
+      noneLabel: l10n.none,
+    );
+    if (identical(language, _choiceNone)) {
+      ref.read(settingsProvider.notifier).setSecondTranslationEdition(null);
+      return;
+    }
+    if (identical(language, _choiceCancelled) ||
+        language is! String ||
+        !context.mounted) {
+      return;
+    }
+    final inLanguage = [
+      for (final candidate in list)
+        if (languageKey(candidate.language) == language) candidate,
+    ];
+    if (inLanguage.isEmpty) return;
+    final index = current == null
+        ? 0
+        : inLanguage.indexWhere((candidate) => candidate.id == current.id);
+    final picked = await _showChoiceAllowingNone<Edition>(
+      context,
+      title: l10n.secondTranslation,
+      values: inLanguage,
+      labelOf: (candidate) => candidate.name,
+      initialIndex: index < 0 ? 0 : index,
+      noneLabel: l10n.none,
+    );
+    if (identical(picked, _choiceNone)) {
+      ref.read(settingsProvider.notifier).setSecondTranslationEdition(null);
+      return;
+    }
+    if (picked is Edition) {
+      ref
+          .read(settingsProvider.notifier)
+          .setSecondTranslationEdition(picked.id);
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     final settings = ref.watch(settingsProvider);
-    final editions = ref.watch(editionsProvider('translation')).valueOrNull ?? const <Edition>[];
-    final list = sortedEditions(editions);
-    final ids = <int>[
-      0,
-      for (final edition in list)
-        if (edition.id != settings.translationEdition) edition.id,
-    ];
-    final current = settings.secondTranslationEdition ?? 0;
-    return AdaptiveMenuField<int>(
-      value: ids.contains(current) ? current : 0,
-      items: ids,
-      labelOf: (id) => id == 0 ? l10n.none : (editionById(list, id)?.name ?? '—'),
-      onChanged: (id) => ref
-          .read(settingsProvider.notifier)
-          .setSecondTranslationEdition(id == 0 ? null : id),
+    final editions = ref.watch(editionsProvider('translation'));
+    final list = sortedEditions(editions.valueOrNull ?? const <Edition>[]);
+    final current = settings.secondTranslationEdition == null
+        ? null
+        : editionById(list, settings.secondTranslationEdition!);
+    final subtitle = editions.isLoading
+        ? null
+        : editions.hasError && list.isEmpty
+            ? l10n.contentNeedsConnection
+            : current == null
+                ? l10n.none
+                : '${current.name} · ${languageLabel(current.language)}';
+    final enabled = list.isNotEmpty;
+
+    if (useCupertino) {
+      return CupertinoListTile(
+        leading: const _IconTile(AppIcons.compare),
+        padding: _kRowPadding,
+        title: Text(l10n.secondTranslation),
+        subtitle: subtitle == null
+            ? null
+            : Text(
+                subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (editions.isLoading)
+              const CupertinoActivityIndicator(radius: 7),
+            const SizedBox(width: 6),
+            const Icon(AppIcons.chevronForward, size: 16),
+          ],
+        ),
+        onTap: enabled ? () => _pick(context, ref, list, current) : null,
+      );
+    }
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(AppIcons.compare),
+      title: Text(l10n.secondTranslation),
+      subtitle: Text(
+        subtitle ?? '—',
+        style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+      ),
+      trailing: editions.isLoading
+          ? const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(AppIcons.chevronForward),
+      onTap: enabled ? () => _pick(context, ref, list, current) : null,
     );
   }
+}
+
+Future<Object?> _showChoiceAllowingNone<T>(
+  BuildContext context, {
+  required String title,
+  required List<T> values,
+  required String Function(T) labelOf,
+  required int initialIndex,
+  required String noneLabel,
+}) {
+  final index = values.isEmpty ? 0 : initialIndex.clamp(0, values.length - 1);
+  if (!useCupertino) {
+    final scheme = Theme.of(context).colorScheme;
+    final cancelLabel = MaterialLocalizations.of(context).cancelButtonLabel;
+    return showDialog<Object?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        titlePadding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+        title: Row(
+          children: [
+            SizedBox(
+              width: 76,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  alignment: Alignment.centerLeft,
+                ),
+                onPressed: () => Navigator.of(ctx).pop(_choiceNone),
+                child: Text(noneLabel),
+              ),
+            ),
+            Expanded(
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            SizedBox(
+              width: 76,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  alignment: Alignment.centerRight,
+                ),
+                onPressed: () => Navigator.of(ctx).pop(_choiceCancelled),
+                child: Text(cancelLabel),
+              ),
+            ),
+          ],
+        ),
+        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 360,
+          child: ListView.builder(
+            padding: EdgeInsets.zero,
+            itemCount: values.length,
+            itemBuilder: (ctx, row) => ListTile(
+              title: Text(
+                labelOf(values[row]),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: row == index
+                  ? Icon(AppIcons.check, color: scheme.primary)
+                  : null,
+              onTap: () => Navigator.of(ctx).pop(values[row]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+  return showCupertinoModalPopup<Object?>(
+    context: context,
+    builder: (ctx) => _ChoiceSheet<T>(
+      title: title,
+      values: values,
+      labelOf: labelOf,
+      initialIndex: index,
+      noneLabel: noneLabel,
+      cancelValue: _choiceCancelled,
+    ),
+  );
 }
 
 class _EditionDropdown extends ConsumerWidget {

@@ -132,17 +132,20 @@ class HighlightsController extends StateNotifier<List<HighlightSpan>> {
 
   void paintRange({
     required int page,
-    required AyahRef ayah,
-    required int a,
-    required int b,
+    required AyahRef startAyah,
+    required int startWord,
+    required AyahRef endAyah,
+    required int endWord,
     required HighlightColor color,
   }) {
     repository.paintRange(
       page: page,
-      surah: ayah.surah,
-      ayah: ayah.ayah,
-      a: a,
-      b: b,
+      startSurah: startAyah.surah,
+      startAyah: startAyah.ayah,
+      startWord: startWord,
+      endSurah: endAyah.surah,
+      endAyah: endAyah.ayah,
+      endWord: endWord,
       color: color,
     );
     state = repository.all();
