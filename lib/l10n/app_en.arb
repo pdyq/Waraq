@@ -331,6 +331,16 @@
   "hideTextHint": "Hold the page to peek.",
   "peekHint": "Hold to peek",
   "highlightSave": "Save highlights",
+  "pageLabel": "Page {page}",
+  "pageRangeLabel": "Pages {from}–{to}",
+  "juzLabel": "Juz {juz}",
+  "ayahCount": "{count} ayahs",
+  "surahAyahMessage": "Surah {name} · {ref}",
+  "surahAyahLabel": "{name} · {ref}",
+  "lastSyncValue": "Last update: {date}",
+  "downloadFailedWith": "Download failed: {error}",
+  "playbackErrorWith": "Playback failed: {error}",
+  "ayahWithPage": "{ayah} · {page}",
   "guideWelcomeTitle": "Welcome to Waraq",
   "guideWelcomeDetail": "Pick a language, a theme, and whether to colour Tajweed. You can change these anytime in Settings."
 }

@@ -457,7 +457,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               leading: const _IconTile(AppIcons.refresh),
               padding: _kRowPadding,
               title: Text(l10n.contentUpdate),
-              subtitle: Text('${l10n.lastSync}: ${_lastSyncLabel()}'),
+              subtitle: Text(l10n.lastSyncValue(_lastSyncLabel())),
               trailing: _syncing
                   ? const CupertinoActivityIndicator(radius: 8)
                   : null,
@@ -718,7 +718,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '${l10n.lastSync}: ${_lastSyncLabel()}',
+                l10n.lastSyncValue(_lastSyncLabel()),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               if (_report != null && !_report!.ok)

@@ -163,7 +163,7 @@ class _BookmarksTab extends ConsumerWidget {
                       ),
                       pageLabel: localizeNumerals(
                         context,
-                        '${l10n.page} ${bookmark.page}',
+                        l10n.pageLabel('${bookmark.page}'),
                       ),
                       preview: arabic,
                       onTap: () => _open(context, ref, bookmark),
@@ -287,7 +287,7 @@ class _HighlightsTab extends ConsumerWidget {
               ),
               pageLabel: localizeNumerals(
                 context,
-                '${l10n.page} ${highlight.page}',
+                l10n.pageLabel('${highlight.page}'),
               ),
               preview: ayahText,
               onTap: () => _open(context, ref, highlight),

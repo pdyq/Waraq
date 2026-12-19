@@ -825,7 +825,7 @@ class _SurahRow extends StatelessWidget {
           Text(
             localizeNumerals(
               context,
-              '${surah.ayahs} ${l10n.ayah.toLowerCase()}',
+              l10n.ayahCount(surah.ayahs),
             ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
@@ -966,7 +966,7 @@ class _RecitationSurahRow extends StatelessWidget {
               Text(
                 localizeNumerals(
                   context,
-                  '${surah.ayahs} ${l10n.ayah.toLowerCase()}',
+                  l10n.ayahCount(surah.ayahs),
                 ),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
@@ -1017,7 +1017,7 @@ class _RecitationSurahRow extends StatelessWidget {
               child: Text(
                 localizeNumerals(
                   context,
-                  '${l10n.downloadFailed}: ${current.error}',
+                  l10n.downloadFailedWith(current.error ?? ''),
                 ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

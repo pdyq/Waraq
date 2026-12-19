@@ -17,13 +17,16 @@ String surahDisplayName(BuildContext context, int surah) {
 String surahAyahMessage(BuildContext context, int chapter, int ayah) {
   final l10n = AppLocalizations.of(context);
   final ref = localizeNumerals(context, '$chapter:$ayah');
-  return '${l10n.surah} \u2068${surahDisplayName(context, chapter)}\u2069'
-      ' · \u2068$ref\u2069';
+  return l10n.surahAyahMessage(
+    '\u2068${surahDisplayName(context, chapter)}\u2069',
+    '\u2068$ref\u2069',
+  );
 }
 
 /// "Al-Fatihah · 1:1" without the "Surah" word.
 String surahAyahLabel(BuildContext context, int chapter, int ayah) {
+  final l10n = AppLocalizations.of(context);
   final name = surahDisplayName(context, chapter);
   final ref = localizeNumerals(context, '$chapter:$ayah');
-  return '\u2068$name\u2069 · \u2068$ref\u2069';
+  return l10n.surahAyahLabel('\u2068$name\u2069', '\u2068$ref\u2069');
 }

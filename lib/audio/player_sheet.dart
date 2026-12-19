@@ -126,7 +126,7 @@ class _PlayerSheetState extends ConsumerState<PlayerSheet> {
                     Text(
                       localizeNumerals(
                         context,
-                        '${l10n.playbackError}: ${state.error}',
+                        l10n.playbackErrorWith(state.error ?? ''),
                       ),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodySmall?.copyWith(

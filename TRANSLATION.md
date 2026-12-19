@@ -78,6 +78,15 @@ Current UI locales:
 ## Guidelines
 
 - Keep wording short; settings subtitles and segmented controls are tight.
+- **Never concatenate a localized word with a value in code.** Use a template key
+  with named placeholders so each language can choose its own word order, e.g.
+  `pageLabel` is `Page {page}` in English and `第 {page} 頁` in Traditional
+  Chinese (so 600 becomes `第 600 頁`, not `頁 600`). Pass raw numbers through
+  `localizeNumerals` at the display site, or localize the final formatted string.
+  Existing templates include `pageLabel`, `pageRangeLabel`, `juzLabel`,
+  `ayahCount`, `surahAyahMessage`, `surahAyahLabel`, `ayahWithPage`,
+  `lastSyncValue`, `downloadFailedWith`, and `playbackErrorWith`. If you need a
+  new combined label, add a new key rather than joining two ARB strings.
 - Match the app's American English spelling in `app_en.arb` (`color`, not
   `colour`) when adding new English strings, and add them to `app_en.arb` first.
 - Missing keys fall back to the template locale (`app_en.arb`) automatically,

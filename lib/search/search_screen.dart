@@ -223,7 +223,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
               subtitle: Text(
                 localizeNumerals(
                   context,
-                  '${hit.ayahKey} · ${l10n.page} ${hit.page}',
+                  l10n.ayahWithPage(
+                    hit.ayahKey,
+                    l10n.pageLabel('${hit.page}'),
+                  ),
                 ),
               ),
               onTap: () => _open(hit),
@@ -354,7 +357,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   subtitle: Text(
                     localizeNumerals(
                       context,
-                      '${hit.ayahKey} · ${l10n.page} ${hit.page}',
+                      l10n.ayahWithPage(
+                    hit.ayahKey,
+                    l10n.pageLabel('${hit.page}'),
+                  ),
                     ),
                   ),
                   onTap: () => _open(hit),

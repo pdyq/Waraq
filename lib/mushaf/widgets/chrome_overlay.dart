@@ -240,8 +240,11 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
                             label: localizeNumerals(
                               context,
                               pages.length == 2
-                                  ? '${l10n.page} ${pages.first}–${pages.last}'
-                                  : '${l10n.page} ${pages.first}',
+                                  ? l10n.pageRangeLabel(
+                                      '${pages.first}',
+                                      '${pages.last}',
+                                    )
+                                  : l10n.pageLabel('${pages.first}'),
                             ),
                             onTap: _toggleScrubber,
                             child: ExcludeSemantics(
@@ -255,8 +258,11 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
                                     localizeNumerals(
                                       context,
                                       pages.length == 2
-                                          ? '${l10n.page} ${pages.first}–${pages.last}'
-                                          : '${l10n.page} ${pages.first}',
+                                          ? l10n.pageRangeLabel(
+                                              '${pages.first}',
+                                              '${pages.last}',
+                                            )
+                                          : l10n.pageLabel('${pages.first}'),
                                     ),
                                     style: TextStyle(
                                       color: textColor.withValues(alpha: 0.8),
@@ -328,7 +334,7 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
     final juz = info.juz == null
         ? const SizedBox.shrink()
         : _JuzPill(
-            label: localizeNumerals(context, '${l10n.juz} ${info.juz}'),
+            label: localizeNumerals(context, l10n.juzLabel('${info.juz}')),
             color: textColor,
             border: ink,
             onTap: () => _openPicker(_PickerKind.juz, info.juz),
@@ -648,7 +654,7 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
                         final juz = index + 1;
                         return _PickerRow(
                           leading: localizeNumerals(ctx, '$juz'),
-                          title: localizeNumerals(ctx, '${l10n.juz} $juz'),
+                          title: localizeNumerals(ctx, l10n.juzLabel('$juz')),
                           current: juz == current,
                           hovered: hovered,
                           onTap: () {

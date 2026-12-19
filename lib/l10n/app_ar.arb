@@ -256,6 +256,16 @@
   "hideTextHint": "اضغط مطولًا على الصفحة للاطّلاع.",
   "peekHint": "اضغط مطولًا للاطّلاع",
   "highlightSave": "حفظ التظليلات",
+  "pageLabel": "صفحة {page}",
+  "pageRangeLabel": "الصفحتان {from}–{to}",
+  "juzLabel": "الجزء {juz}",
+  "ayahCount": "{count} آيات",
+  "surahAyahMessage": "سورة {name} · {ref}",
+  "surahAyahLabel": "{name} · {ref}",
+  "lastSyncValue": "آخر تحديث: {date}",
+  "downloadFailedWith": "فشل التنزيل: {error}",
+  "playbackErrorWith": "فشل التشغيل: {error}",
+  "ayahWithPage": "{ayah} · {page}",
   "guideWelcomeTitle": "مرحبًا بك في ورق",
   "guideWelcomeDetail": "اختر اللغة والمظهر وتلوين التجويد. يمكنك تغييرها في أي وقت من الإعدادات."
 }
