@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,9 +64,11 @@ class HighlightPenButton extends ConsumerStatefulWidget {
 class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
   OverlayEntry? _palette;
   final GlobalKey _anchorKey = GlobalKey();
+  Timer? _holdTimer;
 
   @override
   void dispose() {
+    _holdTimer?.cancel();
     _closePalette();
     super.dispose();
   }
@@ -72,6 +76,37 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
   void _closePalette() {
     _palette?.remove();
     _palette = null;
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    _holdTimer?.cancel();
+    _holdTimer = Timer(const Duration(milliseconds: 260), () {
+      _holdTimer = null;
+      _openPalette(strong: true);
+    });
+  }
+
+  void _cancelHold() {
+    _holdTimer?.cancel();
+    _holdTimer = null;
+  }
+
+  Future<void> _handleTrash(int count) async {
+    final l10n = AppLocalizations.of(context);
+    final suffix = widget.pages.length == 2
+        ? l10n.highlightSpreadSuffix
+        : l10n.highlightPageSuffix;
+    final confirmed = await showAdaptiveConfirm(
+      context,
+      title: l10n.highlightRemoveTitle,
+      message: count == 1
+          ? l10n.highlightRemoveBodyOne(count, suffix)
+          : l10n.highlightRemoveBodyMany(count, suffix),
+      confirmLabel: l10n.delete,
+    );
+    if (!confirmed) return;
+    ref.read(highlightsProvider.notifier).removeForPages(widget.pages);
+    HapticFeedback.mediumImpact();
   }
 
   void _openPalette({bool strong = false}) {
@@ -105,6 +140,10 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
             ref.read(readerProvider.notifier).enterHighlightMode();
           }
         },
+        onTrash: (count) {
+          _closePalette();
+          _handleTrash(count);
+        },
       ),
     );
     overlay.insert(_palette!);
@@ -124,12 +163,13 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
     final Widget button = Semantics(
       button: true,
       label: l10n.highlightOptions,
-      onTap: () => _openPalette(),
-      child: GestureDetector(
+      onLongPress: () => _openPalette(strong: true),
+      child: Listener(
         key: _anchorKey,
         behavior: HitTestBehavior.opaque,
-        onTap: () => _openPalette(),
-        onLongPress: () => _openPalette(strong: true),
+        onPointerDown: _onPointerDown,
+        onPointerUp: (_) => _cancelHold(),
+        onPointerCancel: (_) => _cancelHold(),
         child: widget.floating
             ? Container(
                 width: 44,
@@ -155,9 +195,7 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
               ),
       ),
     );
-    return widget.floating
-        ? button
-        : Tooltip(message: l10n.highlightOptions, child: button);
+    return button;
   }
 }
 
@@ -170,6 +208,7 @@ class _HighlightPaletteOverlay extends ConsumerWidget {
     required this.right,
     required this.onClose,
     required this.onColorPicked,
+    required this.onTrash,
   });
 
   final List<int> pages;
@@ -177,29 +216,7 @@ class _HighlightPaletteOverlay extends ConsumerWidget {
   final double right;
   final VoidCallback onClose;
   final ValueChanged<HighlightColor> onColorPicked;
-
-  Future<void> _confirmTrash(
-    BuildContext context,
-    WidgetRef ref,
-    int count,
-  ) async {
-    final l10n = AppLocalizations.of(context);
-    final suffix = pages.length == 2
-        ? l10n.highlightSpreadSuffix
-        : l10n.highlightPageSuffix;
-    final confirmed = await showAdaptiveConfirm(
-      context,
-      title: l10n.highlightRemoveTitle,
-      message: count == 1
-          ? l10n.highlightRemoveBodyOne(count, suffix)
-          : l10n.highlightRemoveBodyMany(count, suffix),
-      confirmLabel: l10n.delete,
-    );
-    if (!confirmed) return;
-    ref.read(highlightsProvider.notifier).removeForPages(pages);
-    HapticFeedback.mediumImpact();
-    onClose();
-  }
+  final ValueChanged<int> onTrash;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -220,7 +237,7 @@ class _HighlightPaletteOverlay extends ConsumerWidget {
         background: highlightSwatchColor(color),
         foreground: Colors.black.withValues(alpha: 0.78),
         selected: selected,
-        icon: selected ? AppIcons.check : null,
+        icon: null,
         onTap: () => onColorPicked(color),
       );
     }
@@ -231,6 +248,7 @@ class _HighlightPaletteOverlay extends ConsumerWidget {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onClose,
+            child: ColoredBox(color: Colors.black.withValues(alpha: 0.34)),
           ),
         ),
         Positioned(
@@ -260,7 +278,7 @@ class _HighlightPaletteOverlay extends ConsumerWidget {
                   icon: AppIcons.delete,
                   onTap: count == 0
                       ? () => HapticFeedback.lightImpact()
-                      : () => _confirmTrash(context, ref, count),
+                      : () => onTrash(count),
                 ),
               ],
             ),

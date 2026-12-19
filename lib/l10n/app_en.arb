@@ -310,5 +310,7 @@
   "hideText": "Hide text while listening",
   "hideTextHint": "Hold the page to peek.",
   "peekHint": "Hold to peek",
-  "highlightSave": "Save highlights"
+  "highlightSave": "Save highlights",
+  "guideWelcomeTitle": "Welcome to Waraq",
+  "guideWelcomeDetail": "Pick a language, a theme, and whether to colour Tajweed. You can change these anytime in Settings."
 }

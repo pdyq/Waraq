@@ -7,9 +7,11 @@ import 'package:go_router/go_router.dart';
 import '../app/adaptive.dart';
 import '../app/app_icons.dart';
 import '../app/providers.dart';
+import '../data/settings.dart';
+import '../l10n/locale_names.dart';
 import '../l10n/app_localizations.dart';
 
-enum _GuideKind { tap, swipe, pinch, ayah, words, jump, listen }
+enum _GuideKind { tap, swipe, pinch, ayah, words, jump, listen, welcome }
 
 class GestureGuideScreen extends ConsumerStatefulWidget {
   const GestureGuideScreen({super.key});
@@ -49,6 +51,7 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
       _GuidePage(_GuideKind.words, l10n.guideWords, l10n.guideWordsDetail),
       _GuidePage(_GuideKind.jump, l10n.guideJump, l10n.guideJumpDetail),
       _GuidePage(_GuideKind.listen, l10n.guideListen, l10n.guideListenDetail),
+      _GuidePage(_GuideKind.welcome, l10n.guideWelcomeTitle, l10n.guideWelcomeDetail),
     ];
     final last = _index == pages.length - 1;
 
@@ -57,23 +60,19 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      l10n.gestureGuideTitle,
-                      style: theme.textTheme.titleMedium,
+            if (!last)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: _finish,
+                      child: Text(l10n.gestureGuideSkip),
                     ),
-                  ),
-                  TextButton(
-                    onPressed: _finish,
-                    child: Text(l10n.gestureGuideSkip),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
             Expanded(
               child: PageView.builder(
                 controller: _controller,
@@ -81,6 +80,9 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
                 onPageChanged: (index) => setState(() => _index = index),
                 itemBuilder: (context, index) {
                   final page = pages[index];
+                  if (page.kind == _GuideKind.welcome) {
+                    return _WelcomePage(onDone: _finish);
+                  }
                   return SingleChildScrollView(
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                     child: Column(
@@ -135,26 +137,149 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
                     ],
                   ),
                   const Spacer(),
-                  FilledButton(
-                    onPressed: () {
-                      if (last) {
-                        _finish();
-                      } else {
+                  if (!last)
+                    FilledButton(
+                      onPressed: () {
                         _controller.nextPage(
                           duration: const Duration(milliseconds: 260),
                           curve: Curves.easeOutCubic,
                         );
-                      }
-                    },
-                    child: Text(
-                      last ? l10n.gestureGuideDone : l10n.gestureGuideNext,
+                      },
+                      child: Text(l10n.gestureGuideNext),
                     ),
-                  ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _WelcomePage extends ConsumerWidget {
+  const _WelcomePage({required this.onDone});
+
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final settings = ref.watch(settingsProvider);
+    final controller = ref.read(settingsProvider.notifier);
+
+    String themeLabel(PaperTheme value) => switch (value) {
+          PaperTheme.paper => l10n.paper,
+          PaperTheme.sepia => l10n.sepia,
+          PaperTheme.evening => l10n.evening,
+          PaperTheme.night => l10n.night,
+        };
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+      child: Column(
+        children: [
+          Text(
+            l10n.guideWelcomeTitle,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Text(
+              l10n.guideWelcomeDetail,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                height: 1.5,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.language,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final locale in AppLocalizations.supportedLocales)
+                        ChoiceChip(
+                          label: Text(
+                            kLocaleNativeNames[locale.languageCode] ??
+                                locale.languageCode,
+                          ),
+                          selected: settings.uiLanguage == locale.languageCode,
+                          onSelected: (_) => controller.update(
+                            (s) => s.copyWith(uiLanguage: locale.languageCode),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    l10n.theme,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final value in PaperTheme.values)
+                        ChoiceChip(
+                          label: Text(themeLabel(value)),
+                          selected: settings.theme == value,
+                          onSelected: (_) => controller.setTheme(value),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.tajweed),
+                    subtitle: Text(l10n.tajweedHint),
+                    value: settings.tajweedColors,
+                    onChanged: controller.setTajweedColors,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: onDone,
+                child: Text(l10n.gestureGuideDone),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -226,6 +351,7 @@ class _GuideDiagramState extends State<_GuideDiagram>
             _GuideKind.words => _words(scheme, t),
             _GuideKind.jump => _jump(scheme, t),
             _GuideKind.listen => _listen(scheme, t),
+            _GuideKind.welcome => const SizedBox.shrink(),
           };
         },
       ),
