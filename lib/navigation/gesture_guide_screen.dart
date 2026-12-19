@@ -9,6 +9,7 @@ import '../app/glass.dart';
 import '../app/app_icons.dart';
 import '../app/providers.dart';
 import '../app/theme.dart';
+import '../app/theme_grid.dart';
 import '../app/theme_glyph.dart';
 import '../data/settings.dart';
 import '../l10n/locale_names.dart';
@@ -260,38 +261,50 @@ class _WelcomePage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: _glassSegment(
-                      AdaptiveSegmented<PaperTheme>(
-                        value: settings.theme,
-                        transparentBackground: true,
-                        childPadding: const EdgeInsets.symmetric(
-                          vertical: 7,
-                          horizontal: 4,
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final themes = <PaperTheme, Widget>{
+                        PaperTheme.paper: _GuideSegment(
+                          label: l10n.paper,
+                          glyph: ThemeGlyph.sun,
                         ),
-                        onChanged: controller.setTheme,
-                        children: {
-                          PaperTheme.paper: _GuideSegment(
-                            label: l10n.paper,
-                            glyph: ThemeGlyph.sun,
+                        PaperTheme.sepia: _GuideSegment(
+                          label: l10n.sepia,
+                          glyph: ThemeGlyph.sunset,
+                        ),
+                        PaperTheme.evening: _GuideSegment(
+                          label: l10n.evening,
+                          glyph: ThemeGlyph.moonHorizon,
+                        ),
+                        PaperTheme.night: _GuideSegment(
+                          label: l10n.night,
+                          glyph: ThemeGlyph.moon,
+                        ),
+                      };
+                      if (constraints.maxWidth < kThemeGridBreakpoint) {
+                        return ThemeGrid(
+                          value: settings.theme,
+                          onChanged: controller.setTheme,
+                          children: themes,
+                        );
+                      }
+                      return FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: _glassSegment(
+                          AdaptiveSegmented<PaperTheme>(
+                            value: settings.theme,
+                            transparentBackground: true,
+                            childPadding: const EdgeInsets.symmetric(
+                              vertical: 7,
+                              horizontal: 4,
+                            ),
+                            onChanged: controller.setTheme,
+                            children: themes,
                           ),
-                          PaperTheme.sepia: _GuideSegment(
-                            label: l10n.sepia,
-                            glyph: ThemeGlyph.sunset,
-                          ),
-                          PaperTheme.evening: _GuideSegment(
-                            label: l10n.evening,
-                            glyph: ThemeGlyph.moonHorizon,
-                          ),
-                          PaperTheme.night: _GuideSegment(
-                            label: l10n.night,
-                            glyph: ThemeGlyph.moon,
-                          ),
-                        },
-                      ),
-                    ),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 12),
                   Center(

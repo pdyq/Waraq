@@ -148,11 +148,12 @@ manually. Required repository secrets:
 | `ANDROID_KEY_PASSWORD` | keystore `keyPassword` |
 
 UI localization is documented in [TRANSLATION.md](TRANSLATION.md): each locale is a separate
-JSON ARB file under `lib/l10n/`, registered by locale tag in `lib/l10n/locale_names.dart`.
+JSON ARB file under `lib/l10n/`, registered by BCP 47 tag in `lib/l10n/locale_names.dart`.
 Unreviewed AI translations stay hidden behind Experimental UI Translation until a fluent
-speaker removes their tag from `kExperimentalUiLocales`. Current UI locales are English,
-Arabic and Traditional Chinese (`zh`, experimental). Research notes and the integration plan
-for voice recitation in 0.4.0 are in [docs/voice-recitation.md](docs/voice-recitation.md).
+speaker removes their tag from `kExperimentalUiLocales`; the switch is hidden while that set
+is empty. Current UI locales are English, Arabic and Traditional Chinese (`zh-Hant`).
+Research notes and the integration plan for voice recitation in 0.4.0 are in
+[docs/voice-recitation.md](docs/voice-recitation.md).
 
 ## Releasing
 

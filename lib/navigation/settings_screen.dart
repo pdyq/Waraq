@@ -18,6 +18,7 @@ import '../app/adaptive.dart';
 import '../app/adaptive_menu.dart';
 import '../app/app_icons.dart';
 import '../app/theme_glyph.dart';
+import '../app/theme_grid.dart';
 import '../app/glass.dart';
 import '../app/labels.dart';
 import '../app/numerals.dart';
@@ -391,27 +392,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   .setTranslationEdition(id),
             ),
             const _SecondTranslationTile(),
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.translate),
-              padding: _kRowPadding,
-              title: Text(l10n.experimentalUiTranslation),
-              subtitle: Text(
-                l10n.experimentalUiTranslationHint,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: AdaptiveSwitch(
-                value: settings.experimentalUiTranslation,
-                onChanged: (value) => ref
+            if (kExperimentalUiLocales.isNotEmpty)
+              CupertinoListTile(
+                leading: const _IconTile(AppIcons.translate),
+                padding: _kRowPadding,
+                title: Text(l10n.experimentalUiTranslation),
+                subtitle: Text(
+                  l10n.experimentalUiTranslationHint,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: AdaptiveSwitch(
+                  value: settings.experimentalUiTranslation,
+                  onChanged: (value) => ref
+                      .read(settingsProvider.notifier)
+                      .setExperimentalUiTranslation(value),
+                ),
+                onTap: () => ref
                     .read(settingsProvider.notifier)
-                    .setExperimentalUiTranslation(value),
+                    .setExperimentalUiTranslation(
+                      !settings.experimentalUiTranslation,
+                    ),
               ),
-              onTap: () => ref
-                  .read(settingsProvider.notifier)
-                  .setExperimentalUiTranslation(
-                    !settings.experimentalUiTranslation,
-                  ),
-            ),
             _EditionTile(
               kind: 'tafsir',
               icon: AppIcons.article,
@@ -685,15 +687,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     .setTranslationEdition(id),
               ),
               const _SecondTranslationTile(),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.experimentalUiTranslation),
-                subtitle: Text(l10n.experimentalUiTranslationHint),
-                value: settings.experimentalUiTranslation,
-                onChanged: (value) => ref
-                    .read(settingsProvider.notifier)
-                    .setExperimentalUiTranslation(value),
-              ),
+              if (kExperimentalUiLocales.isNotEmpty)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.experimentalUiTranslation),
+                  subtitle: Text(l10n.experimentalUiTranslationHint),
+                  value: settings.experimentalUiTranslation,
+                  onChanged: (value) => ref
+                      .read(settingsProvider.notifier)
+                      .setExperimentalUiTranslation(value),
+                ),
               _EditionTile(
                 kind: 'tafsir',
                 icon: AppIcons.article,
@@ -849,8 +852,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     };
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 460) {
-          return _ThemeGrid(
+        if (constraints.maxWidth < kThemeGridBreakpoint) {
+          return ThemeGrid(
             children: children,
             value: settings.theme,
             onChanged: (theme) =>
@@ -1632,83 +1635,6 @@ class _Section extends StatelessWidget {
           const SizedBox(height: 6),
           const Divider(height: 1),
         ],
-      ),
-    );
-  }
-}
-
-class _ThemeGrid extends StatelessWidget {
-  const _ThemeGrid({
-    required this.children,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final Map<PaperTheme, Widget> children;
-  final PaperTheme value;
-  final ValueChanged<PaperTheme> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final entries = children.entries.toList(growable: false);
-
-    Widget cell(MapEntry<PaperTheme, Widget> entry) {
-      final selected = entry.key == value;
-      return Expanded(
-        child: Padding(
-          padding: const EdgeInsets.all(3),
-          child: Semantics(
-            button: true,
-            selected: selected,
-            child: Material(
-              color: selected
-                  ? scheme.secondaryContainer
-                  : scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(11),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => onChanged(entry.key),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 10,
-                        horizontal: 6,
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: entry.value,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.28),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: Column(
-          children: [
-            for (var i = 0; i < entries.length; i += 2)
-              Row(
-                children: [
-                  cell(entries[i]),
-                  if (i + 1 < entries.length) cell(entries[i + 1]),
-                ],
-              ),
-          ],
-        ),
       ),
     );
   }

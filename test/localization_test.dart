@@ -29,7 +29,19 @@ void main() {
       final locale = name.substring('app_'.length, name.length - '.arb'.length);
       final arb = _arb('lib/l10n/$name');
       expect(arb['@@locale'], locale, reason: name);
-      expect(_keys(arb).toSet(), templateKeys, reason: '$name keys');
+      final keys = _keys(arb).toSet();
+      if (keys.isEmpty && locale.contains('_')) {
+        // A script/region ARB may be only a registration stub; its generated
+        // class inherits the full base-language ARB.
+        final base = locale.split('_').first;
+        expect(
+          File('lib/l10n/app_$base.arb').existsSync(),
+          isTrue,
+          reason: '$name needs app_$base.arb as fallback',
+        );
+        continue;
+      }
+      expect(keys, templateKeys, reason: '$name keys');
       for (final key in templateKeys) {
         final expected = _placeholder
             .allMatches('${template[key]}')
@@ -46,31 +58,44 @@ void main() {
     }
   });
 
-  test('every ARB is registered with a native name and supported locale', () {
+  test('every offered locale has a native name and a supported ARB', () {
     final supported = AppLocalizations.supportedLocales.map(localeTag).toSet();
-    for (final tag in supported) {
-      expect(kLocaleNativeNames, contains(tag), reason: tag);
-    }
     for (final tag in kLocaleNativeNames.keys) {
       expect(supported, contains(tag), reason: tag);
     }
+    // A bare language base such as `zh` may exist for Flutter's fallback even
+    // when only a script locale like `zh-Hant` is offered.
+    for (final tag in supported) {
+      if (kLocaleNativeNames.containsKey(tag)) continue;
+      final backing =
+          kLocaleNativeNames.keys.where((key) => key.startsWith('$tag-'));
+      expect(backing, isNotEmpty, reason: 'unregistered supported locale $tag');
+    }
     expect(kExperimentalUiLocales.difference(supported), isEmpty);
-    expect(kLocaleNativeNames.keys, contains('zh'));
-    expect(kLocaleNativeNames['zh'], '中文');
+    expect(kLocaleNativeNames.keys.toList(), ['en', 'ar', 'zh-Hant']);
+    expect(kLocaleNativeNames['zh-Hant'], '中文');
   });
 
-  test('experimental locales are hidden until the setting is on', () {
+  test('zh-Hant is a regular locale and tags canonicalize to BCP 47', () {
+    expect(kExperimentalUiLocales, isNot(contains('zh-Hant')));
     expect(
       availableUiLocaleIds(includeExperimental: false),
-      isNot(contains('zh')),
+      ['en', 'ar', 'zh-Hant'],
     );
     expect(
       availableUiLocaleIds(includeExperimental: true),
-      contains('zh'),
+      ['en', 'ar', 'zh-Hant'],
     );
-    expect(normalizeUiLanguage('zh', includeExperimental: false), 'en');
-    expect(normalizeUiLanguage('zh', includeExperimental: true), 'zh');
-    expect(normalizeUiLanguage('zh_Hant', includeExperimental: true), 'en');
-    expect(localeTag(localeFromTag('zh')), 'zh');
+    for (final tag in ['zh-Hant', 'zh-hant', 'zh_Hant', 'zh']) {
+      expect(
+        normalizeUiLanguage(tag, includeExperimental: false),
+        'zh-Hant',
+        reason: tag,
+      );
+    }
+    expect(normalizeUiLanguage('en', includeExperimental: false), 'en');
+    expect(normalizeUiLanguage('fr', includeExperimental: false), 'en');
+    expect(localeTag(localeFromTag('zh-Hant')), 'zh-Hant');
+    expect(localeTag(localeFromTag('zh_hant')), 'zh-Hant');
   });
 }
