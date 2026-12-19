@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../app/adaptive.dart';
 import '../../app/app_icons.dart';
@@ -19,8 +20,8 @@ Color highlightSwatchColor(HighlightColor color) => switch (color) {
 HighlightColor activeHighlightColor(WidgetRef ref) =>
     HighlightColorX.parse(ref.watch(settingsProvider).highlightColor);
 
-/// A highlighter marker icon (chisel tip + swiped stroke), used everywhere
-/// the pen appears instead of a plain pencil.
+/// The highlighter icon from Lucide (ISC), used everywhere the pen appears
+/// instead of a plain pencil.
 class HighlightPenIcon extends StatelessWidget {
   const HighlightPenIcon({super.key, this.size = 22, this.color});
 
@@ -30,66 +31,13 @@ class HighlightPenIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resolved = color ?? IconTheme.of(context).color ?? Colors.black87;
-    return SizedBox(
+    return SvgPicture.asset(
+      'assets/icons/highlighter.svg',
       width: size,
       height: size,
-      child: CustomPaint(painter: _HighlightPenPainter(resolved)),
+      colorFilter: ColorFilter.mode(resolved, BlendMode.srcIn),
     );
   }
-}
-
-class _HighlightPenPainter extends CustomPainter {
-  const _HighlightPenPainter(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width / 24.0;
-    canvas.save();
-    canvas.scale(s, s);
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-
-    // Marker barrel, tilted like it is held in the hand.
-    final body = Path()
-      ..moveTo(10.4, 2.2)
-      ..lineTo(19.1, 6.3)
-      ..lineTo(15.6, 13.9)
-      ..lineTo(7.0, 9.7)
-      ..close();
-    canvas.drawPath(body, paint);
-
-    // Cap seam.
-    final seam = Paint()
-      ..color = color.withValues(alpha: 0.35)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
-    canvas.drawLine(const Offset(8.7, 6.0), const Offset(17.4, 10.1), seam);
-
-    // Chisel tip.
-    final tip = Path()
-      ..moveTo(7.0, 9.7)
-      ..lineTo(15.6, 13.9)
-      ..lineTo(12.9, 19.6)
-      ..lineTo(8.1, 19.3)
-      ..close();
-    canvas.drawPath(tip, Paint()..color = color.withValues(alpha: 0.72));
-
-    // Highlight stroke under the marker.
-    final stroke = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(const Offset(4.0, 21.3), const Offset(13.0, 21.3), stroke);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _HighlightPenPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 /// Pen button used in the reader chrome (tap = enter highlight mode, hold =

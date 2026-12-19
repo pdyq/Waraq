@@ -27,6 +27,7 @@ dependencies:
   share_plus: ^13.3.1
   url_launcher: ^6.3.3
   wakelock_plus: ^1.8.2
+  flutter_svg: ^2.6.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -42,6 +43,7 @@ flutter:
     - assets/qvp/qpc/
     - assets/data/
     - assets/images/
+    - assets/icons/
     - assets/fonts/OFL.txt
   fonts:
     - family: Amiri

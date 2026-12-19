@@ -66,6 +66,8 @@ Required attribution (also shown in the app's About screen):
 - **Grammar:** Quranic Arabic Corpus morphology v0.4 (GPL-3.0, © 2011 Kais Dukes,
   <http://corpus.quran.com>), packaged as a modified copy; it builds on Tanzil Quran Text
   (Uthmani 1.0.2, CC BY-ND 3.0).
+- **Icons:** The highlight pen icon is from [Lucide](https://lucide.dev) (ISC license; see
+  `assets/icons/LICENSE-lucide.txt`).
 - **Fonts:** Amiri (SIL OFL 1.1, license in `assets/fonts/OFL.txt`) for Arabic UI; KFGQPC
   Uthmanic Hafs V22 from [fonts.quran.ws](https://fonts.quran.ws/fonts/uthmanic-hafs-v22/)
   for ayah text.

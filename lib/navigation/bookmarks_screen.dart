@@ -176,8 +176,8 @@ class _BookmarksTab extends ConsumerWidget {
                           ],
                         ),
                         trailing: SizedBox(
-                          width: 108,
-                          child: _ArabicFade(text: arabic, fontSize: 19),
+                          width: _previewWidth(context),
+                          child: _ArabicFade(text: arabic),
                         ),
                         onTap: () => _open(context, ref, bookmark),
                       ),
@@ -344,10 +344,9 @@ class _HighlightsTab extends ConsumerWidget {
                   ],
                 ),
                 trailing: SizedBox(
-                  width: 102,
+                  width: _previewWidth(context),
                   child: _ArabicFade(
                     text: snippet.isEmpty ? ayahText : snippet,
-                    fontSize: 18,
                   ),
                 ),
                 onTap: () => _open(context, ref, highlight),
@@ -361,44 +360,53 @@ class _HighlightsTab extends ConsumerWidget {
 }
 
 /// Arabic ayah preview that fades out where it gets cut off. Arabic reads from
-/// the right, so the decreasing opacity sits on the left edge.
+/// the right, so the text is anchored to the right edge and clipped with a
+/// decreasing-opacity gradient on the left.
 class _ArabicFade extends StatelessWidget {
-  const _ArabicFade({
-    required this.text,
-    required this.fontSize,
-  });
+  const _ArabicFade({required this.text});
 
   final String text;
-  final double fontSize;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: ShaderMask(
-          blendMode: BlendMode.dstIn,
-          shaderCallback: (bounds) => const LinearGradient(
-            begin: Alignment.centerRight,
-            end: Alignment.centerLeft,
-            colors: [Colors.white, Colors.white, Colors.transparent],
-            stops: [0.0, 0.68, 1.0],
-          ).createShader(bounds),
-          child: Text(
-            text,
-            maxLines: 1,
-            softWrap: false,
-            overflow: TextOverflow.clip,
-            textDirection: TextDirection.rtl,
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              fontFamily: kQuranFontFamily,
-              fontSize: fontSize,
-              height: 1.6,
-              color: scheme.onSurface,
+    // Same size formula as the Arabic ayah in the ayah sheet.
+    final fontSize =
+        (MediaQuery.sizeOf(context).width * 0.077).clamp(26.0, 40.0);
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => const LinearGradient(
+        begin: Alignment.centerRight,
+        end: Alignment.centerLeft,
+        colors: [Colors.white, Colors.white, Colors.transparent],
+        stops: [0.0, 0.88, 1.0],
+      ).createShader(bounds),
+      child: SizedBox(
+        height: fontSize * 1.75,
+        width: double.infinity,
+        child: ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.centerRight,
+            maxWidth: double.infinity,
+            child: Text(
+              text,
+              maxLines: 1,
+              softWrap: false,
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontFamily: kQuranFontFamily,
+                fontSize: fontSize,
+                height: 1.55,
+                color: scheme.onSurface,
+              ),
             ),
           ),
         ),
-      );
+      ),
+    );
   }
 }
+
+double _previewWidth(BuildContext context) =>
+    (MediaQuery.sizeOf(context).width * 0.50).clamp(140.0, 260.0);

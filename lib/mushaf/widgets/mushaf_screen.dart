@@ -620,8 +620,8 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                       ),
                       if (reader.highlightMode) ...[
                         Positioned(
-                          top: media.top + 2,
-                          right: media.right + 8,
+                          top: (immersiveActive ? media.top : 0) + 4,
+                          right: (immersiveActive ? media.right : 0) + 8,
                           child: HighlightPenButton(
                             pages: displayPages,
                             floating: true,
@@ -631,7 +631,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                         Positioned(
                           left: 0,
                           right: 0,
-                          bottom: media.bottom + 24,
+                          bottom: (immersiveActive ? media.bottom : 0) + 16,
                           child: Center(
                             child: _HighlightExitButton(
                               label: l10n.highlightExit,
