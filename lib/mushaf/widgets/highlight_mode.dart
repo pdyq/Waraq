@@ -400,7 +400,6 @@ class _PaletteCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
       selected: selected,
@@ -421,12 +420,8 @@ class _PaletteCircle extends StatelessWidget {
                 color: background,
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: hovered
-                      ? Colors.white.withValues(alpha: 0.95)
-                      : selected
-                          ? scheme.onSurface.withValues(alpha: 0.55)
-                          : Colors.black.withValues(alpha: 0.08),
-                  width: hovered ? 2.5 : (selected ? 2 : 1),
+                  color: Colors.black.withValues(alpha: 0.08),
+                  width: 1,
                 ),
                 boxShadow: [
                   BoxShadow(
