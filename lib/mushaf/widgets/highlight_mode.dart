@@ -1,5 +1,4 @@
-import 'dart:async';
-
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -42,8 +41,11 @@ class HighlightPenIcon extends StatelessWidget {
   }
 }
 
-/// Pen button used in the reader chrome (tap = enter highlight mode, hold =
-/// open the palette) and floating in highlight mode (hold = open palette).
+/// Pen button used in the reader chrome and floating in highlight mode.
+///
+/// Tap opens the drop-down palette. Press-and-hold also opens it, and the same
+/// held finger can slide onto one of the circles and release to pick it (the
+/// same hold-and-release flow as the surah/juz jump controls).
 class HighlightPenButton extends ConsumerStatefulWidget {
   const HighlightPenButton({
     super.key,
@@ -64,31 +66,81 @@ class HighlightPenButton extends ConsumerStatefulWidget {
 class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
   OverlayEntry? _palette;
   final GlobalKey _anchorKey = GlobalKey();
-  Timer? _holdTimer;
+  final ValueNotifier<int?> _hoveredOption = ValueNotifier<int?>(null);
+  RenderBox? _overlayBox;
+  List<Rect> _optionRects = const [];
+  bool _holding = false;
 
   @override
   void dispose() {
-    _holdTimer?.cancel();
     _closePalette();
+    _hoveredOption.dispose();
     super.dispose();
   }
 
   void _closePalette() {
+    _holding = false;
+    _hoveredOption.value = null;
     _palette?.remove();
     _palette = null;
   }
 
-  void _onPointerDown(PointerDownEvent event) {
-    _holdTimer?.cancel();
-    _holdTimer = Timer(const Duration(milliseconds: 260), () {
-      _holdTimer = null;
-      _openPalette(strong: true);
-    });
+  int _highlightCountOnPages() => ref
+      .read(highlightsProvider)
+      .where((highlight) => widget.pages.contains(highlight.page))
+      .length;
+
+  void _openPalette({bool strong = false}) {
+    if (_palette != null) return;
+    final anchorContext = _anchorKey.currentContext;
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final box = anchorContext?.findRenderObject() as RenderBox?;
+    final overlayBox = overlay.context.findRenderObject() as RenderBox?;
+    if (box == null || overlayBox == null) return;
+    if (strong) {
+      HapticFeedback.mediumImpact();
+    } else {
+      HapticFeedback.selectionClick();
+    }
+    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlayBox);
+    final top = topLeft.dy + box.size.height + 6;
+    final right = overlayBox.size.width - (topLeft.dx + box.size.width);
+    final left = overlayBox.size.width - right - 44;
+    _overlayBox = overlayBox;
+    _optionRects = [
+      for (var i = 0; i < 4; i++) Rect.fromLTWH(left, top + i * 54, 44, 44),
+    ];
+    _hoveredOption.value = null;
+    _palette = OverlayEntry(
+      builder: (_) => _HighlightPaletteOverlay(
+        pages: widget.pages,
+        top: top,
+        right: right,
+        hoveredOption: _hoveredOption,
+        onClose: _closePalette,
+        onColorPicked: _pickColor,
+        onTrash: (count) {
+          _closePalette();
+          _handleTrash(count);
+        },
+        onTrashEmpty: () {
+          HapticFeedback.lightImpact();
+          _closePalette();
+        },
+      ),
+    );
+    overlay.insert(_palette!);
   }
 
-  void _cancelHold() {
-    _holdTimer?.cancel();
-    _holdTimer = null;
+  void _pickColor(HighlightColor color) {
+    HapticFeedback.selectionClick();
+    ref.read(settingsProvider.notifier).setHighlightColor(color);
+    _closePalette();
+    if (!widget.floating) {
+      // Choosing a colour from the reader chrome starts highlighting with
+      // that colour; cancelling the menu leaves the reader as it is.
+      ref.read(readerProvider.notifier).enterHighlightMode();
+    }
   }
 
   Future<void> _handleTrash(int count) async {
@@ -109,44 +161,61 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
     HapticFeedback.mediumImpact();
   }
 
-  void _openPalette({bool strong = false}) {
-    if (_palette != null) return;
-    final anchorContext = _anchorKey.currentContext;
-    final overlay = Overlay.of(context, rootOverlay: true);
-    final box = anchorContext?.findRenderObject() as RenderBox?;
-    final overlayBox = overlay.context.findRenderObject() as RenderBox?;
-    if (box == null || overlayBox == null) return;
-    if (strong) {
-      HapticFeedback.mediumImpact();
-    } else {
-      HapticFeedback.selectionClick();
+  void _openHold(Offset global) {
+    _openPalette(strong: true);
+    _holding = true;
+    _updateHoldHover(global);
+  }
+
+  void _updateHoldHover(Offset global) {
+    if (!_holding) return;
+    final box = _overlayBox;
+    if (box == null) return;
+    final local = box.globalToLocal(global);
+    int? next;
+    for (var i = 0; i < _optionRects.length; i++) {
+      if (_optionRects[i].contains(local)) {
+        next = i;
+        break;
+      }
     }
-    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlayBox);
-    final top = topLeft.dy + box.size.height + 6;
-    final right = overlayBox.size.width - (topLeft.dx + box.size.width);
-    _palette = OverlayEntry(
-      builder: (_) => _HighlightPaletteOverlay(
-        pages: widget.pages,
-        top: top,
-        right: right,
-        onClose: _closePalette,
-        onColorPicked: (color) {
-          HapticFeedback.selectionClick();
-          ref.read(settingsProvider.notifier).setHighlightColor(color);
-          _closePalette();
-          if (!widget.floating) {
-            // Choosing a colour from the reader chrome starts highlighting
-            // with that colour; cancelling the menu leaves the reader as is.
-            ref.read(readerProvider.notifier).enterHighlightMode();
-          }
-        },
-        onTrash: (count) {
-          _closePalette();
-          _handleTrash(count);
-        },
-      ),
-    );
-    overlay.insert(_palette!);
+    if (next == _hoveredOption.value) return;
+    _hoveredOption.value = next;
+    if (next != null) HapticFeedback.selectionClick();
+  }
+
+  void _endHold() {
+    if (!_holding) return;
+    final index = _hoveredOption.value;
+    _holding = false;
+    _closePalette();
+    if (index == null) return;
+    _activateOption(index);
+  }
+
+  void _cancelHold() {
+    if (!_holding) return;
+    _holding = false;
+    _closePalette();
+  }
+
+  void _activateOption(int index) {
+    if (index < 3) {
+      HapticFeedback.mediumImpact();
+      final color = HighlightColor.values[index];
+      ref.read(settingsProvider.notifier).setHighlightColor(color);
+      if (!widget.floating) {
+        ref.read(readerProvider.notifier).enterHighlightMode();
+      }
+      return;
+    }
+    final count = _highlightCountOnPages();
+    if (count == 0) {
+      HapticFeedback.lightImpact();
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    _handleTrash(count);
   }
 
   @override
@@ -160,16 +229,23 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
           ? Colors.black.withValues(alpha: 0.78)
           : (widget.iconColor ?? scheme.onSurface),
     );
-    final Widget button = Semantics(
+
+    return Semantics(
       button: true,
       label: l10n.highlightOptions,
-      onLongPress: () => _openPalette(strong: true),
-      child: Listener(
+      onTap: () => _openPalette(),
+      onLongPress: () => _openHold(
+        _optionRects.isNotEmpty ? _optionRects.first.center : Offset.zero,
+      ),
+      child: GestureDetector(
         key: _anchorKey,
         behavior: HitTestBehavior.opaque,
-        onPointerDown: _onPointerDown,
-        onPointerUp: (_) => _cancelHold(),
-        onPointerCancel: (_) => _cancelHold(),
+        onTap: () => _openPalette(),
+        onLongPressStart: (details) => _openHold(details.globalPosition),
+        onLongPressMoveUpdate: (details) =>
+            _updateHoldHover(details.globalPosition),
+        onLongPressEnd: (_) => _endHold(),
+        onLongPressCancel: _cancelHold,
         child: widget.floating
             ? Container(
                 width: 44,
@@ -195,28 +271,32 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
               ),
       ),
     );
-    return button;
   }
 }
 
 /// The drop-down palette: four separate circular buttons floating under the
-/// pen. There is deliberately no background panel around them.
+/// pen, over a dim scrim. There is deliberately no background panel around
+/// the circles themselves.
 class _HighlightPaletteOverlay extends ConsumerWidget {
   const _HighlightPaletteOverlay({
     required this.pages,
     required this.top,
     required this.right,
+    required this.hoveredOption,
     required this.onClose,
     required this.onColorPicked,
     required this.onTrash,
+    required this.onTrashEmpty,
   });
 
   final List<int> pages;
   final double top;
   final double right;
+  final ValueListenable<int?> hoveredOption;
   final VoidCallback onClose;
   final ValueChanged<HighlightColor> onColorPicked;
   final ValueChanged<int> onTrash;
+  final VoidCallback onTrashEmpty;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -229,62 +309,70 @@ class _HighlightPaletteOverlay extends ConsumerWidget {
         .where((highlight) => pages.contains(highlight.page))
         .length;
 
-    Widget colorButton(HighlightColor color, String label) {
-      final selected = color == active;
-      return _PaletteCircle(
-        label: label,
-        tooltip: label,
-        background: highlightSwatchColor(color),
-        foreground: Colors.black.withValues(alpha: 0.78),
-        selected: selected,
-        icon: null,
-        onTap: () => onColorPicked(color),
-      );
-    }
+    return ValueListenableBuilder<int?>(
+      valueListenable: hoveredOption,
+      builder: (context, hovered, _) {
+        Widget colorButton(HighlightColor color, String label, int index) {
+          return _PaletteCircle(
+            label: label,
+            tooltip: label,
+            background: highlightSwatchColor(color),
+            foreground: Colors.black.withValues(alpha: 0.78),
+            selected: color == active,
+            hovered: hovered == index,
+            icon: null,
+            onTap: () => onColorPicked(color),
+          );
+        }
 
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onClose,
-            child: ColoredBox(color: Colors.black.withValues(alpha: 0.34)),
-          ),
-        ),
-        Positioned(
-          top: top,
-          right: right,
-          child: Material(
-            color: Colors.transparent,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                colorButton(HighlightColor.yellow, l10n.highlightYellow),
-                const SizedBox(height: 10),
-                colorButton(HighlightColor.red, l10n.highlightRed),
-                const SizedBox(height: 10),
-                colorButton(HighlightColor.blue, l10n.highlightBlue),
-                const SizedBox(height: 10),
-                _PaletteCircle(
-                  label: l10n.highlightRemovePage,
-                  tooltip: pages.length == 2
-                      ? l10n.highlightRemovePages('${pages.first}–${pages.last}')
-                      : l10n.highlightRemovePage,
-                  background: scheme.surface,
-                  foreground: count > 0
-                      ? scheme.error
-                      : scheme.onSurfaceVariant.withValues(alpha: 0.45),
-                  selected: false,
-                  icon: AppIcons.delete,
-                  onTap: count == 0
-                      ? () => HapticFeedback.lightImpact()
-                      : () => onTrash(count),
-                ),
-              ],
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onClose,
+                child: ColoredBox(color: Colors.black.withValues(alpha: 0.34)),
+              ),
             ),
-          ),
-        ),
-      ],
+            Positioned(
+              top: top,
+              right: right,
+              child: Material(
+                color: Colors.transparent,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    colorButton(HighlightColor.yellow, l10n.highlightYellow, 0),
+                    const SizedBox(height: 10),
+                    colorButton(HighlightColor.red, l10n.highlightRed, 1),
+                    const SizedBox(height: 10),
+                    colorButton(HighlightColor.blue, l10n.highlightBlue, 2),
+                    const SizedBox(height: 10),
+                    _PaletteCircle(
+                      label: l10n.highlightRemovePage,
+                      tooltip: pages.length == 2
+                          ? l10n.highlightRemovePages(
+                              '${pages.first}–${pages.last}',
+                            )
+                          : l10n.highlightRemovePage,
+                      background: scheme.surface,
+                      foreground: count > 0
+                          ? scheme.error
+                          : scheme.onSurfaceVariant.withValues(alpha: 0.45),
+                      selected: false,
+                      hovered: hovered == 3,
+                      icon: AppIcons.delete,
+                      onTap: count == 0
+                          ? onTrashEmpty
+                          : () => onTrash(count),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -296,6 +384,7 @@ class _PaletteCircle extends StatelessWidget {
     required this.background,
     required this.foreground,
     required this.selected,
+    required this.hovered,
     required this.icon,
     required this.onTap,
   });
@@ -305,6 +394,7 @@ class _PaletteCircle extends StatelessWidget {
   final Color background;
   final Color foreground;
   final bool selected;
+  final bool hovered;
   final IconData? icon;
   final VoidCallback onTap;
 
@@ -320,30 +410,36 @@ class _PaletteCircle extends StatelessWidget {
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
-          child: Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: background,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: selected
-                    ? scheme.onSurface.withValues(alpha: 0.55)
-                    : Colors.black.withValues(alpha: 0.08),
-                width: selected ? 2 : 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.18),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+          child: AnimatedScale(
+            scale: hovered ? 1.12 : 1,
+            duration: const Duration(milliseconds: 120),
+            child: Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: background,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: hovered
+                      ? Colors.white.withValues(alpha: 0.95)
+                      : selected
+                          ? scheme.onSurface.withValues(alpha: 0.55)
+                          : Colors.black.withValues(alpha: 0.08),
+                  width: hovered ? 2.5 : (selected ? 2 : 1),
                 ),
-              ],
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: hovered ? 0.32 : 0.18),
+                    blurRadius: hovered ? 18 : 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: icon == null
+                  ? null
+                  : Icon(icon, size: 21, color: foreground),
             ),
-            child: icon == null
-                ? null
-                : Icon(icon, size: 21, color: foreground),
           ),
         ),
       ),
