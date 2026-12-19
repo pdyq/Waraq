@@ -88,6 +88,14 @@ class CurlGeometry {
   static Offset turnedCorner(Size size, Offset corner) =>
       Offset(-size.width, corner.dy);
 
+  /// The same fold seen in a page bound on the right, mirrored across a page
+  /// [width] wide, so the free edge is on the left and turns rightward.
+  CurlGeometry mirrored(double width) => CurlGeometry(
+    origin: Offset(width - origin.dx, origin.dy),
+    direction: Offset(-direction.dx, direction.dy),
+    radius: radius,
+  );
+
   @override
   String toString() =>
       'CurlGeometry(origin: $origin, direction: $direction, radius: '

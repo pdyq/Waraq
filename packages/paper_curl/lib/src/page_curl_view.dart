@@ -70,10 +70,12 @@ class PageCurlController extends ChangeNotifier {
 
 /// A book: pages that turn with a realistic curl.
 ///
-/// Drag from the right half to turn forward, or from the left half to turn
-/// back. Grabbing near a top or bottom corner lifts that corner; grabbing
-/// the middle of the edge curls the whole edge. Let go past the middle (or
-/// flick) to finish the turn, otherwise the page falls back.
+/// Drag the free edge towards the spine to turn forward, or away from it to
+/// turn back. For a left-to-right book the free edge is on the right; with
+/// [rightToLeft] it is on the left and dragging right turns forward. Grabbing
+/// near a top or bottom corner lifts that corner; grabbing the middle of the
+/// edge curls the whole edge. Let go past the middle (or flick) to finish the
+/// turn, otherwise the page falls back.
 ///
 /// ```dart
 /// PageCurlView(
@@ -102,6 +104,7 @@ class PageCurlView extends StatefulWidget {
     this.duration = const Duration(milliseconds: 560),
     this.enableGestures = true,
     this.dragSensitivity = 1.0,
+    this.rightToLeft = false,
   }) : assert(itemCount >= 0),
        assert(dragSensitivity > 0),
        assert(ink >= 0 && ink <= 1),
@@ -151,6 +154,11 @@ class PageCurlView extends StatefulWidget {
   /// one-to-one; lower values make the page feel heavier and turn less for the
   /// same drag. Applies to both forward and backward drags.
   final double dragSensitivity;
+
+  /// Whether pages turn from left to right, like a right-to-left book. The
+  /// free edge is then on the left: dragging left to right turns forward and
+  /// the curl rolls towards the spine on the right.
+  final bool rightToLeft;
 
   /// Pretend shaders are unavailable, to test the fallback without a curl.
   @visibleForTesting
@@ -324,19 +332,25 @@ class _PageCurlViewState extends State<PageCurlView>
     return true;
   }
 
+  // Gesture positions are handled in curl space, where the free edge is
+  // always on the right and the spine on the left. In a right-to-left book
+  // that space is mirrored across the page width, so dragging left to right
+  // on screen still pulls the free edge towards the spine (forward).
+  Offset _toCurlSpace(Offset onScreen) => widget.rightToLeft
+      ? Offset(_size.width - onScreen.dx, onScreen.dy)
+      : onScreen;
+
   void _onPanStart(DragStartDetails details) {
     final turn = _turn;
     if (turn != null) {
       // catch a page that is still settling
       _settle.stop();
       turn
-        ..dragStart = details.localPosition
+        ..dragStart = _toCurlSpace(details.localPosition)
         ..touchAtDragStart = turn.touch;
       return;
     }
-    // Direction is decided by the drag itself (right-to-left = forward), not
-    // by which half of the page the finger started on.
-    _pendingStart = details.localPosition;
+    _pendingStart = _toCurlSpace(details.localPosition);
   }
 
   void _onPanUpdate(DragUpdateDetails details) {
@@ -344,7 +358,7 @@ class _PageCurlViewState extends State<PageCurlView>
     if (turn == null) {
       final start = _pendingStart;
       if (start == null) return;
-      final delta = details.localPosition - start;
+      final delta = _toCurlSpace(details.localPosition) - start;
       // Wait for a clearly horizontal drag so taps and long-presses still work.
       if (delta.dx.abs() < 8 || delta.dx.abs() < delta.dy.abs()) return;
       final forward = delta.dx < 0;
@@ -363,7 +377,7 @@ class _PageCurlViewState extends State<PageCurlView>
         ..touchAtDragStart = turn.touch;
     }
     if (_settle.isAnimating) return;
-    final delta = details.localPosition - turn.dragStart;
+    final delta = _toCurlSpace(details.localPosition) - turn.dragStart;
     // going forward the corner follows the finger; coming back the corner
     // starts off-screen, so it moves twice as fast to reach the finger.
     // dragSensitivity scales both so the page can feel heavier on touch.
@@ -378,7 +392,7 @@ class _PageCurlViewState extends State<PageCurlView>
     _pendingStart = null;
     final turn = _turn;
     if (turn == null) return;
-    final vx = details.velocity.pixelsPerSecond.dx;
+    final vx = details.velocity.pixelsPerSecond.dx * (widget.rightToLeft ? -1 : 1);
     final x = CurlGeometry.constrainTouch(_size, turn.corner, turn.touch).dx;
     final bool complete;
     if (turn.forward) {
@@ -588,7 +602,10 @@ class _PageCurlViewState extends State<PageCurlView>
             .distance /
         (2 * _size.width);
     final fade = ((1 - travelled) / 0.2).clamp(0.0, 1.0);
-    return (geometry: geometry, shadow: widget.shadow * fade);
+    return (
+      geometry: widget.rightToLeft ? geometry.mirrored(_size.width) : geometry,
+      shadow: widget.shadow * fade,
+    );
   }
 
   ui.ImageFilter _liveCurl(_Turn turn, ui.FragmentShader shader) {

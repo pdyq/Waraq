@@ -25,6 +25,18 @@ void main() {
     );
   });
 
+  test('mirrored geometry turns from the left edge towards the right spine', () {
+    const fold = CurlGeometry(
+      origin: Offset(100, 50),
+      direction: Offset(1, 0.2),
+      radius: 20,
+    );
+    final mirrored = fold.mirrored(300);
+    expect(mirrored.origin, const Offset(200, 50));
+    expect(mirrored.direction, const Offset(-1, 0.2));
+    expect(mirrored.radius, 20);
+  });
+
   test('resting finger jitter never accumulates into motion', () {
     var touch = const Offset(100, 100);
     const start = Offset(100, 100);

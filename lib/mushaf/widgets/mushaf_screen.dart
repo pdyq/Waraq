@@ -616,6 +616,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                 shadow: 0.85,
                                 maxRadius: 48,
                                 dragSensitivity: 0.78,
+                                rightToLeft: true,
                                 duration: const Duration(milliseconds: 560),
                                 enableGestures:
                                     !reader.highlightMode && !locked,
