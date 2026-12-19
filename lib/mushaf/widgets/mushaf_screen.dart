@@ -638,7 +638,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                 ),
                                 drag: (reader.highlightMode || locked)
                                     ? null
-                                    : const PageTurnDrag(freeEdgeGrip: 0.3),
+                                    : const PageTurnDrag(freeEdgeGrip: 1),
                                 itemCount: spreadMode
                                     ? spreadCount()
                                     : kMadaniPageCount,
