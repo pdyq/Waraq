@@ -65,6 +65,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
 
   // Hifz veil peek state.
   bool _veilPeeking = false;
+  Timer? _tapTimer;
 
   /// Breathing room between the text block and the chrome bars.
   static const double _chromeClearance = 8;
@@ -72,10 +73,39 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   @override
   void dispose() {
     _followSeq++;
+    _tapTimer?.cancel();
     _controller?.dispose();
     _pinchLock.dispose();
     _applySystemUi(false);
     super.dispose();
+  }
+
+  /// Single tap toggles chrome (after the double-tap window); a second tap
+  /// within that window toggles immersive reading instead.
+  void _registerPageTap() {
+    if (_tapTimer != null) {
+      _tapTimer!.cancel();
+      _tapTimer = null;
+      _toggleImmersiveByTap();
+      return;
+    }
+    _tapTimer = Timer(const Duration(milliseconds: 260), () {
+      _tapTimer = null;
+      if (!mounted) return;
+      if (ref.read(readerProvider).highlightMode) return;
+      ref.read(readerProvider.notifier).toggleChrome();
+    });
+  }
+
+  void _toggleImmersiveByTap() {
+    final state = ref.read(readerProvider);
+    if (state.highlightMode) return;
+    HapticFeedback.mediumImpact();
+    if (state.immersive && !state.chromeVisible) {
+      ref.read(readerProvider.notifier).setImmersive(false);
+    } else {
+      ref.read(readerProvider.notifier).enterImmersive();
+    }
   }
 
   Future<void> _applySystemUi(bool hidden) async {
@@ -590,9 +620,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                   highlightMode: reader.highlightMode,
                                   onToggleChrome: () {
                                     if (!ref.read(readerProvider).highlightMode) {
-                                      ref
-                                          .read(readerProvider.notifier)
-                                          .toggleChrome();
+                                      _registerPageTap();
                                     }
                                   },
                                   onAyahLongPress: (hit) => _openAyah(hit),
@@ -828,14 +856,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       await _confirmRangePick(hit, pick);
       return;
     }
-    final notifier = ref.read(readerProvider.notifier);
-    notifier.clearAyah();
-    final chromeVisible = ref.read(readerProvider).chromeVisible;
-    if (chromeVisible) {
-      notifier.hideChrome();
-    } else {
-      notifier.showChrome();
-    }
+    _registerPageTap();
   }
 
   Future<void> _confirmRangePick(AyahHit hit, RangePick pick) async {
