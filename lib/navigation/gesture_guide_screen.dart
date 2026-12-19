@@ -83,32 +83,42 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
                   if (page.kind == _GuideKind.welcome) {
                     return _WelcomePage(onDone: _finish);
                   }
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                    child: Column(
-                      children: [
-                        _GuideDiagram(kind: page.kind),
-                        const SizedBox(height: 28),
-                        Text(
-                          page.title,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
+                  return LayoutBuilder(
+                    builder: (context, constraints) => SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: (constraints.maxHeight - 24).clamp(0, double.infinity),
+                        ),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _GuideDiagram(kind: page.kind),
+                              const SizedBox(height: 28),
+                              Text(
+                                page.title,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 420),
+                                child: Text(
+                                  page.detail,
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 420),
-                          child: Text(
-                            page.detail,
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              height: 1.5,
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   );
                 },
@@ -177,9 +187,22 @@ class _WelcomePage extends ConsumerWidget {
           PaperTheme.night => l10n.night,
         };
 
-    return SingleChildScrollView(
+    final labelStyle = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.1,
+      color: scheme.onSurfaceVariant,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-      child: Column(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: (constraints.maxHeight - 32).clamp(0, double.infinity),
+        ),
+        child: Center(
+          child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             l10n.guideWelcomeTitle,
@@ -212,12 +235,7 @@ class _WelcomePage extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    l10n.language,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
+                  Text(l10n.language, style: labelStyle),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 8,
@@ -237,12 +255,7 @@ class _WelcomePage extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  Text(
-                    l10n.theme,
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
+                  Text(l10n.theme, style: labelStyle),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 8,
@@ -259,11 +272,25 @@ class _WelcomePage extends ConsumerWidget {
                   const SizedBox(height: 4),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.tajweed),
+                    title: Text(l10n.tajweed, style: labelStyle),
                     subtitle: Text(l10n.tajweedHint),
                     value: settings.tajweedColors,
                     onChanged: controller.setTajweedColors,
                   ),
+                  if (settings.tajweedColors) ...[
+                    SwitchListTile(
+                      contentPadding: const EdgeInsets.only(left: 12),
+                      title: Text(l10n.tajweedMushaf),
+                      value: settings.tajweedMushaf,
+                      onChanged: controller.setTajweedMushaf,
+                    ),
+                    SwitchListTile(
+                      contentPadding: const EdgeInsets.only(left: 12),
+                      title: Text(l10n.tajweedAyahView),
+                      value: settings.tajweedAyahView,
+                      onChanged: controller.setTajweedAyahView,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -280,6 +307,9 @@ class _WelcomePage extends ConsumerWidget {
             ),
           ),
         ],
+          ),
+        ),
+      ),
       ),
     );
   }
