@@ -26,7 +26,7 @@ inside the ayah sheet for word-by-word. Landscape phones and tablets read as a t
 - Optional second translation shown under the primary translation in the ayah sheet
 - Arabic and English UI, Daylight/Sunset/Evening/Midnight themes, system accent color on Android
 
-## Download (0.3.0 beta)
+## Download (0.3.1 beta)
 
 Beta builds are published on GitHub Releases:
 
@@ -66,6 +66,9 @@ Required attribution (also shown in the app's About screen):
 - **Grammar:** Quranic Arabic Corpus morphology v0.4 (GPL-3.0, © 2011 Kais Dukes,
   <http://corpus.quran.com>), packaged as a modified copy; it builds on Tanzil Quran Text
   (Uthmani 1.0.2, CC BY-ND 3.0).
+- **Page-turn animation:** Based on [page_turn_animation](https://github.com/resengi/page_turn_animation)
+  by resengi (MIT license; see `packages/page_turn_animation/LICENSE`), vendored locally and
+  modified so backward drags follow the finger.
 - **Icons:** The highlight pen icon is from [Lucide](https://lucide.dev) (ISC license; see
   `assets/icons/LICENSE-lucide.txt`).
 - **Fonts:** Amiri (SIL OFL 1.1, license in `assets/fonts/OFL.txt`) for Arabic UI; KFGQPC

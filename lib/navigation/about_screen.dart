@@ -122,6 +122,14 @@ class AboutScreen extends ConsumerWidget {
                 ?.copyWith(color: scheme.primary),
           ),
           const SizedBox(height: 8),
+          SelectableText(l10n.aboutPageTurn, style: theme.textTheme.bodySmall),
+          const SizedBox(height: 4),
+          SelectableText(
+            'https://github.com/resengi/page_turn_animation',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: scheme.primary),
+          ),
+          const SizedBox(height: 8),
           SelectableText(l10n.fontCredit, style: theme.textTheme.bodySmall),
           const SizedBox(height: 8),
           SelectableText(

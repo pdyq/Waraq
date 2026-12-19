@@ -1,12 +1,18 @@
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart'
     show
         CupertinoActivityIndicator,
         CupertinoButton,
         CupertinoListTile,
         showCupertinoModalPopup;
+import 'package:file_selector/file_selector.dart'
+    show XFile, XTypeGroup, openFile;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart' show ShareParams, SharePlus;
 
 import '../app/adaptive.dart';
 import '../app/adaptive_menu.dart';
@@ -19,6 +25,7 @@ import '../app/theme.dart';
 import '../content/edition_picker.dart';
 import '../content/models.dart';
 import '../content/sync_service.dart';
+import '../data/export_import.dart';
 import '../data/settings.dart';
 import '../data/storage_usage.dart';
 import '../l10n/app_localizations.dart';
@@ -33,6 +40,7 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _syncing = false;
+  bool _dataBusy = false;
   SyncReport? _report;
 
   @override
@@ -54,6 +62,98 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   void _showGestures() {
     context.push('/gesture-guide');
+  }
+
+  Future<void> _exportData() async {
+    if (_dataBusy) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _dataBusy = true);
+    try {
+      final data = WaraqExportData(
+        settings: ref.read(settingsProvider),
+        bookmarks: ref.read(bookmarksProvider),
+        highlights: ref.read(highlightsProvider),
+        position: ref.read(positionRepositoryProvider).load(),
+      );
+      final dir = await getTemporaryDirectory();
+      final now = DateTime.now();
+      String two(int value) => value.toString().padLeft(2, '0');
+      final name =
+          'waraq-export-${now.year}-${two(now.month)}-${two(now.day)}.json';
+      final file = File('${dir.path}/$name');
+      await file.writeAsString(data.encode());
+      if (!mounted) return;
+      final box = context.findRenderObject() as RenderBox?;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, name: name, mimeType: 'application/json')],
+          subject: l10n.exportData,
+          sharePositionOrigin: box == null
+              ? null
+              : box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(l10n.exportFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _dataBusy = false);
+    }
+  }
+
+  Future<void> _importData() async {
+    if (_dataBusy) return;
+    final l10n = AppLocalizations.of(context);
+    final WaraqExportData data;
+    try {
+      final file = await openFile(
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'Waraq export', extensions: ['json']),
+        ],
+      );
+      if (file == null) return;
+      data = WaraqExportData.decode(await file.readAsString());
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(l10n.importFailed)),
+      );
+      return;
+    }
+    if (!mounted) return;
+    final confirmed = await showAdaptiveConfirm(
+      context,
+      title: l10n.importReplaceTitle,
+      message: l10n.importReplaceBody,
+      confirmLabel: l10n.importAction,
+    );
+    if (!confirmed || !mounted) return;
+    setState(() => _dataBusy = true);
+    try {
+      ref.read(settingsProvider.notifier).update((_) => data.settings);
+      ref.read(bookmarksProvider.notifier).replaceAll(data.bookmarks);
+      ref.read(highlightsProvider.notifier).restore(data.highlights);
+      final position = data.position;
+      if (position != null) {
+        ref.read(readerProvider.notifier).setPage(position.page);
+        ref.read(jumpRequestProvider.notifier).state = JumpRequest(
+          position.page,
+        );
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(l10n.importDone)),
+      );
+    } on Object {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(l10n.importFailed)),
+      );
+    } finally {
+      if (mounted) setState(() => _dataBusy = false);
+    }
   }
 
   Widget _cupertinoBody(
@@ -345,6 +445,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
         ),
         _Group(
+          header: _Header(l10n.data),
+          children: [
+            CupertinoListTile(
+              leading: const _IconTile(AppIcons.share),
+              padding: _kRowPadding,
+              title: Text(l10n.exportData),
+              subtitle: Text(
+                l10n.exportDataHint,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              onTap: _dataBusy ? null : _exportData,
+            ),
+            CupertinoListTile(
+              leading: const _IconTile(AppIcons.download),
+              padding: _kRowPadding,
+              title: Text(l10n.importData),
+              subtitle: Text(
+                l10n.importDataHint,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              onTap: _dataBusy ? null : _importData,
+            ),
+          ],
+        ),
+        _Group(
           children: [
             CupertinoListTile(
               leading: const _IconTile(AppIcons.info),
@@ -603,6 +730,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 subtitle: Text(l10n.downloadsHint),
                 trailing: const Icon(AppIcons.chevronForward),
                 onTap: () => context.push('/downloads'),
+              ),
+            ],
+          ),
+        ),
+        _Section(
+          title: l10n.data,
+          child: Column(
+            children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                enabled: !_dataBusy,
+                leading: const Icon(AppIcons.share),
+                title: Text(l10n.exportData),
+                subtitle: Text(l10n.exportDataHint),
+                onTap: _exportData,
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                enabled: !_dataBusy,
+                leading: const Icon(AppIcons.download),
+                title: Text(l10n.importData),
+                subtitle: Text(l10n.importDataHint),
+                onTap: _importData,
               ),
             ],
           ),

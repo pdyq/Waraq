@@ -631,6 +631,17 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                       !reader.highlightMode &&
                       rangePick == null;
 
+                  /// The page to store when spread [spreadIndex] is shown:
+                  /// keep the current page if it is already on that spread,
+                  /// so jumping to an even page does not fall back to its odd
+                  /// partner. A real turn moves to the spread's first page.
+                  int pageForSpread(int spreadIndex) {
+                    final current = ref.read(readerProvider).page;
+                    return spreadIndexForPage(current) == spreadIndex
+                        ? current
+                        : firstPageOfSpreadIndex(spreadIndex);
+                  }
+
                   void handlePageChanged(int page) {
                     if (_jumpTarget != null ||
                         _pinchActive ||
@@ -726,7 +737,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                   onPageChanged: (index) =>
                                       handlePageChanged(
                                         spreadMode
-                                            ? firstPageOfSpreadIndex(index ~/ 2)
+                                            ? pageForSpread(index ~/ 2)
                                             : index + 1,
                                       ),
                                   itemBuilder: (context, index) =>
@@ -762,7 +773,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                   onPageChanged: (index) =>
                                       handlePageChanged(
                                         spreadMode
-                                            ? firstPageOfSpreadIndex(index)
+                                            ? pageForSpread(index)
                                             : index + 1,
                                       ),
                                   itemBuilder: (context, index) => buildSpread(

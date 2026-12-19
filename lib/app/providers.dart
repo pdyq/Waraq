@@ -190,6 +190,11 @@ class BookmarksController extends StateNotifier<List<Bookmark>> {
     state = repository.all();
   }
 
+  void replaceAll(List<Bookmark> bookmarks) {
+    repository.replaceAll(bookmarks);
+    state = repository.all();
+  }
+
   void reorder(int oldIndex, int newIndex) {
     if (newIndex > oldIndex) newIndex -= 1;
     final list = [...state];

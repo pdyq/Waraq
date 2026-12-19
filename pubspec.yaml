@@ -1,7 +1,7 @@
 name: waraq
 description: A mushaf-first Quran reader.
 publish_to: "none"
-version: 0.3.0+5
+version: 0.3.1+6
 
 environment:
   sdk: ^3.5.0
@@ -28,10 +28,9 @@ dependencies:
   url_launcher: ^6.3.3
   wakelock_plus: ^1.8.2
   flutter_svg: ^2.6.0
-  paper_curl:
-    path: packages/paper_curl
   page_turn_animation:
     path: packages/page_turn_animation
+  file_selector: ^1.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

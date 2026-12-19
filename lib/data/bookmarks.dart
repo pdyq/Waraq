@@ -80,6 +80,34 @@ class BookmarkRepository {
     }
   }
 
+  /// Replaces every stored bookmark with [bookmarks], preserving their order.
+  void replaceAll(List<Bookmark> bookmarks) {
+    db.db.execute('BEGIN;');
+    try {
+      db.db.execute('DELETE FROM bookmarks;');
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (var i = 0; i < bookmarks.length; i++) {
+        final bookmark = bookmarks[i];
+        db.db.execute(
+          'INSERT INTO bookmarks(ayah_key, surah, ayah, page, position, '
+          'created_at) VALUES(?, ?, ?, ?, ?, ?)',
+          [
+            bookmark.key,
+            bookmark.surah,
+            bookmark.ayah,
+            bookmark.page,
+            i,
+            now,
+          ],
+        );
+      }
+      db.db.execute('COMMIT;');
+    } on Object {
+      db.db.execute('ROLLBACK;');
+      rethrow;
+    }
+  }
+
   void saveOrder(List<Bookmark> ordered) {
     db.db.execute('BEGIN;');
     try {
