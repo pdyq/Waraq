@@ -627,8 +627,8 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                 ),
                                 controller: controller,
                                 edge: PageTurnEdge.right,
-                                duration: const Duration(milliseconds: 560),
-                                curve: Curves.easeOutCubic,
+                                duration: const Duration(milliseconds: 900),
+                                curve: Curves.easeInOutCubic,
                                 style: PageTurnStyle(
                                   backgroundColor: palette.paper,
                                   shadowOpacity: 0.55,
