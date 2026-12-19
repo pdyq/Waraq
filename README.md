@@ -10,7 +10,7 @@ inside the ayah sheet for word-by-word. Landscape phones and tablets read as a t
 
 ## Features
 
-- Vector Mushaf (Hafs, KFGQPC Madani) with page turn, surah/juz/page jump and page scrubbing
+- Vector Mushaf (Hafs, KFGQPC Madani) with standard swipe or opt-in **Fancy page animation** (page-curl turns, with a true book spread on tablets), surah/juz/page jump and page scrubbing
 - Ayah sheet: translation, tafsir, word-by-word, grammar (Quranic Arabic Corpus), copy sheet,
   bookmarks (reorder, swipe to delete), and swipe between ayahs
 - Tajweed coloring in the mushaf and ayah sheet, with master/view toggles and a color guide
@@ -24,6 +24,7 @@ inside the ayah sheet for word-by-word. Landscape phones and tablets read as a t
 - Pinch-to-immersive fullscreen when chrome is off, an illustrated full-screen gesture guide,
   and a “Keep screen on” reading toggle
 - Optional second translation shown under the primary translation in the ayah sheet
+- Export and import your settings, bookmarks, highlights and reading position as a portable JSON file
 - Arabic and English UI, Daylight/Sunset/Evening/Midnight themes, system accent color on Android
 
 ## Download (0.3.1 beta)
