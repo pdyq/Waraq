@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -359,8 +360,9 @@ class _PageCurlViewState extends State<PageCurlView>
       final start = _pendingStart;
       if (start == null) return;
       final delta = _toCurlSpace(details.localPosition) - start;
-      // Wait for a clearly horizontal drag so taps and long-presses still work.
-      if (delta.dx.abs() < 8 || delta.dx.abs() < delta.dy.abs()) return;
+      // A corner is usually pulled diagonally, so only the horizontal part
+      // has to be clear enough to choose a direction.
+      if (delta.dx.abs() < 2) return;
       final forward = delta.dx < 0;
       if (forward ? !_hasNext : !_hasPrevious) {
         _pendingStart = null;
@@ -571,6 +573,9 @@ class _PageCurlViewState extends State<PageCurlView>
         final stack = ClipRect(child: Stack(children: children));
         if (!widget.enableGestures) return stack;
         return GestureDetector(
+          // Start from the touch-down point so the page does not wait for an
+          // extra slop after the pan recogniser has already claimed the drag.
+          dragStartBehavior: DragStartBehavior.down,
           onPanStart: _onPanStart,
           onPanUpdate: _onPanUpdate,
           onPanEnd: _onPanEnd,

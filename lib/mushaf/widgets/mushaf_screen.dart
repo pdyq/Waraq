@@ -612,7 +612,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                     : kMadaniPageCount,
                                 pageColor: palette.paper,
                                 backColor: palette.paper,
-                                ink: 0.10,
+                                ink: 0.05,
                                 shadow: 0.85,
                                 maxRadius: 48,
                                 dragSensitivity: 0.78,
