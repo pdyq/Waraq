@@ -5,8 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../app/adaptive.dart';
+import '../app/glass.dart';
 import '../app/app_icons.dart';
 import '../app/providers.dart';
+import '../app/theme.dart';
+import '../app/theme_glyph.dart';
 import '../data/settings.dart';
 import '../l10n/locale_names.dart';
 import '../l10n/app_localizations.dart';
@@ -167,6 +170,35 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
   }
 }
 
+Widget _glassSegment(Widget child) {
+  if (!useCupertino) return child;
+  return GlassSurface(
+    borderRadius: const BorderRadius.all(Radius.circular(10)),
+    blur: 12,
+    padding: EdgeInsets.zero,
+    child: child,
+  );
+}
+
+class _GuideSegment extends StatelessWidget {
+  const _GuideSegment({required this.label, required this.glyph});
+
+  final String label;
+  final ThemeGlyph glyph;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ThemeGlyphIcon(glyph: glyph, size: 18),
+        const SizedBox(width: 5),
+        Text(label),
+      ],
+    );
+  }
+}
+
 class _WelcomePage extends ConsumerWidget {
   const _WelcomePage({required this.onDone});
 
@@ -179,13 +211,6 @@ class _WelcomePage extends ConsumerWidget {
     final scheme = theme.colorScheme;
     final settings = ref.watch(settingsProvider);
     final controller = ref.read(settingsProvider.notifier);
-
-    String themeLabel(PaperTheme value) => switch (value) {
-          PaperTheme.paper => l10n.paper,
-          PaperTheme.sepia => l10n.sepia,
-          PaperTheme.evening => l10n.evening,
-          PaperTheme.night => l10n.night,
-        };
 
     final labelStyle = TextStyle(
       fontSize: 13,
@@ -237,37 +262,63 @@ class _WelcomePage extends ConsumerWidget {
                 children: [
                   Text(l10n.language, style: labelStyle),
                   const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      for (final locale in AppLocalizations.supportedLocales)
-                        ChoiceChip(
-                          label: Text(
+                  _glassSegment(
+                    AdaptiveSegmented<String>(
+                      value: settings.uiLanguage,
+                      transparentBackground: true,
+                      onChanged: (language) => controller.update(
+                        (s) => s.copyWith(uiLanguage: language),
+                      ),
+                      children: {
+                        for (final locale in AppLocalizations.supportedLocales)
+                          locale.languageCode: Text(
                             kLocaleNativeNames[locale.languageCode] ??
-                                locale.languageCode,
+                                locale.languageCode.toUpperCase(),
+                            style: TextStyle(
+                              fontFamily: locale.languageCode == 'ar'
+                                  ? kArabicFontFamily
+                                  : null,
+                              fontSize: 17,
+                            ),
                           ),
-                          selected: settings.uiLanguage == locale.languageCode,
-                          onSelected: (_) => controller.update(
-                            (s) => s.copyWith(uiLanguage: locale.languageCode),
-                          ),
-                        ),
-                    ],
+                      },
+                    ),
                   ),
                   const SizedBox(height: 14),
                   Text(l10n.theme, style: labelStyle),
                   const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      for (final value in PaperTheme.values)
-                        ChoiceChip(
-                          label: Text(themeLabel(value)),
-                          selected: settings.theme == value,
-                          onSelected: (_) => controller.setTheme(value),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: _glassSegment(
+                      AdaptiveSegmented<PaperTheme>(
+                        value: settings.theme,
+                        transparentBackground: true,
+                        childPadding: const EdgeInsets.symmetric(
+                          vertical: 7,
+                          horizontal: 4,
                         ),
-                    ],
+                        onChanged: controller.setTheme,
+                        children: {
+                          PaperTheme.paper: _GuideSegment(
+                            label: l10n.paper,
+                            glyph: ThemeGlyph.sun,
+                          ),
+                          PaperTheme.sepia: _GuideSegment(
+                            label: l10n.sepia,
+                            glyph: ThemeGlyph.sunset,
+                          ),
+                          PaperTheme.evening: _GuideSegment(
+                            label: l10n.evening,
+                            glyph: ThemeGlyph.moonHorizon,
+                          ),
+                          PaperTheme.night: _GuideSegment(
+                            label: l10n.night,
+                            glyph: ThemeGlyph.moon,
+                          ),
+                        },
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 4),
                   SwitchListTile(

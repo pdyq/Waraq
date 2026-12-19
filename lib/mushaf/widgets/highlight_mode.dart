@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -70,12 +72,59 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
   RenderBox? _overlayBox;
   List<Rect> _optionRects = const [];
   bool _holding = false;
+  Timer? _holdTimer;
+  Offset? _downPosition;
+  bool _movedTooFar = false;
 
   @override
   void dispose() {
+    _holdTimer?.cancel();
     _closePalette();
     _hoveredOption.dispose();
     super.dispose();
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    _holdTimer?.cancel();
+    _downPosition = event.position;
+    _movedTooFar = false;
+    _holdTimer = Timer(const Duration(milliseconds: 280), () {
+      _holdTimer = null;
+      _openHold(_downPosition ?? event.position);
+    });
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    if (_holding) {
+      _updateHoldHover(event.position);
+      return;
+    }
+    final down = _downPosition;
+    if (down != null && (event.position - down).distance > 12) {
+      _movedTooFar = true;
+      _holdTimer?.cancel();
+      _holdTimer = null;
+    }
+  }
+
+  void _onPointerUp(PointerUpEvent event) {
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    if (_holding) {
+      _endHold();
+    } else if (!_movedTooFar) {
+      _openPalette();
+    }
+    _downPosition = null;
+    _movedTooFar = false;
+  }
+
+  void _onPointerCancel(PointerCancelEvent event) {
+    _holdTimer?.cancel();
+    _holdTimer = null;
+    if (_holding) _cancelHold();
+    _downPosition = null;
+    _movedTooFar = false;
   }
 
   void _closePalette() {
@@ -234,18 +283,14 @@ class _HighlightPenButtonState extends ConsumerState<HighlightPenButton> {
       button: true,
       label: l10n.highlightOptions,
       onTap: () => _openPalette(),
-      onLongPress: () => _openHold(
-        _optionRects.isNotEmpty ? _optionRects.first.center : Offset.zero,
-      ),
-      child: GestureDetector(
+      onLongPress: () => _openHold(const Offset(0, 0)),
+      child: Listener(
         key: _anchorKey,
         behavior: HitTestBehavior.opaque,
-        onTap: () => _openPalette(),
-        onLongPressStart: (details) => _openHold(details.globalPosition),
-        onLongPressMoveUpdate: (details) =>
-            _updateHoldHover(details.globalPosition),
-        onLongPressEnd: (_) => _endHold(),
-        onLongPressCancel: _cancelHold,
+        onPointerDown: _onPointerDown,
+        onPointerMove: _onPointerMove,
+        onPointerUp: _onPointerUp,
+        onPointerCancel: _onPointerCancel,
         child: widget.floating
             ? Container(
                 width: 44,
