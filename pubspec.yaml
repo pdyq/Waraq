@@ -30,7 +30,8 @@ dependencies:
   flutter_svg: ^2.6.0
   paper_curl:
     path: packages/paper_curl
-  page_turn_animation: ^1.1.1
+  page_turn_animation:
+    path: packages/page_turn_animation
 dev_dependencies:
   flutter_test:
     sdk: flutter

@@ -640,7 +640,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                     ? null
                                     : const PageTurnDrag(
                                         freeEdgeGrip: 1,
-                                        dragBoxFraction: 1.5,
+                                        dragBoxFraction: 1,
                                       ),
                                 itemCount: spreadMode
                                     ? spreadCount()
