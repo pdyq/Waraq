@@ -15,6 +15,7 @@ import '../data/highlights.dart';
 import '../data/settings.dart';
 import '../data/storage_usage.dart';
 import '../data/settings_repository.dart';
+import '../l10n/locale_names.dart';
 import '../content/content_repository.dart';
 import '../content/grammar.dart';
 import '../content/models.dart';
@@ -271,6 +272,17 @@ class SettingsController extends StateNotifier<WaraqSettings> {
 
   void setFancyPageTurn(bool value) =>
       update((s) => s.copyWith(fancyPageTurn: value));
+
+  void setExperimentalUiTranslation(bool value) => update((s) {
+        final language = normalizeUiLanguage(
+          s.uiLanguage,
+          includeExperimental: value,
+        );
+        return s.copyWith(
+          experimentalUiTranslation: value,
+          uiLanguage: language,
+        );
+      });
 
   void setSecondTranslationEdition(int? id) =>
       update((s) => s.withSecondTranslationEdition(id));

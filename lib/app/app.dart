@@ -9,6 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../data/settings.dart';
 import '../l10n/app_localizations.dart';
+import '../l10n/locale_names.dart';
 import 'adaptive.dart';
 import 'numerals.dart';
 import 'providers.dart';
@@ -104,6 +105,10 @@ class _WaraqAppState extends ConsumerState<WaraqApp>
     final accent = useCupertino
         ? null
         : (ref.watch(systemAccentProvider) ?? kAndroidAccentFallback);
+    final language = normalizeUiLanguage(
+      settings.uiLanguage,
+      includeExperimental: settings.experimentalUiTranslation,
+    );
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
@@ -111,7 +116,7 @@ class _WaraqAppState extends ConsumerState<WaraqApp>
       theme: buildWaraqTheme(
         brightness: brightness,
         paper: settings.theme,
-        arabicUi: settings.uiLanguage == 'ar',
+        arabicUi: language == 'ar',
         accent: accent,
       ),
       themeMode: ThemeMode.light,
@@ -122,7 +127,7 @@ class _WaraqAppState extends ConsumerState<WaraqApp>
           child: child!,
         ),
       ),
-      locale: Locale(settings.uiLanguage),
+      locale: localeFromTag(language),
       localizationsDelegates: const [
         AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,

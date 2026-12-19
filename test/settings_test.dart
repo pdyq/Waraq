@@ -22,6 +22,7 @@ void main() {
       expect(settings.autoSyncInterval, AutoSyncInterval.week);
       expect(settings.fancyPageTurn, isFalse);
       expect(settings.numeralStyle, NumeralStyle.western);
+      expect(settings.experimentalUiTranslation, isFalse);
     });
 
     test('unknown languages fall back to the english tafsir', () {
@@ -51,6 +52,7 @@ void main() {
         autoSyncInterval: AutoSyncInterval.month,
         keepScreenOn: true,
         fancyPageTurn: true,
+        experimentalUiTranslation: true,
         secondTranslationEdition: 85,
         playbackSpeed: 1.25,
         highlightColor: 'red',
@@ -73,6 +75,7 @@ void main() {
       expect(decoded.autoSyncInterval, AutoSyncInterval.month);
       expect(decoded.keepScreenOn, isTrue);
       expect(decoded.fancyPageTurn, isTrue);
+      expect(decoded.experimentalUiTranslation, isTrue);
       expect(decoded.secondTranslationEdition, 85);
       expect(decoded.playbackSpeed, 1.25);
       expect(decoded.highlightColor, 'red');

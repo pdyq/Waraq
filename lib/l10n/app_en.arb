@@ -8,6 +8,8 @@
   "translation": "Translation",
   "tafsir": "Tafsir",
   "transliteration": "Show transliteration",
+  "experimentalUiTranslation": "Experimental UI Translation",
+  "experimentalUiTranslationHint": "Show interface languages translated by AI that have not been reviewed by a human.",
   "reading": "Reading",
   "colourGuide": "Color guide",
   "colourGuideSubtitle": "Tajweed & Grammar",

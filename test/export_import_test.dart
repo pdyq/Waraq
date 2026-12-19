@@ -15,6 +15,7 @@ WaraqExportData _sample() => WaraqExportData(
         allowStretching: false,
         keepScreenOn: true,
         fancyPageTurn: true,
+        experimentalUiTranslation: true,
         secondTranslationEdition: 85,
         playbackSpeed: 1.25,
         highlightColor: 'blue',
@@ -62,6 +63,7 @@ void main() {
     expect(decoded.settings.allowStretching, isFalse);
     expect(decoded.settings.keepScreenOn, isTrue);
     expect(decoded.settings.fancyPageTurn, isTrue);
+    expect(decoded.settings.experimentalUiTranslation, isTrue);
     expect(decoded.settings.secondTranslationEdition, 85);
     expect(decoded.settings.playbackSpeed, 1.25);
     expect(decoded.settings.highlightColor, 'blue');

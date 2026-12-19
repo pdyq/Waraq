@@ -1,4 +1,4 @@
-const String kWaraqVersion = '0.3.2';
+const String kWaraqVersion = '0.3.3';
 const String kWaraqRepoUrl = 'https://github.com/pdyq/Waraq';
 const String kWaraqIssuesUrl = 'https://github.com/pdyq/Waraq/issues';
 const String kWaraqPrivacyUrl = 'https://waraq-qf.pdyq.fyi/privacy';

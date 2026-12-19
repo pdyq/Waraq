@@ -26,9 +26,10 @@ inside the ayah sheet for word-by-word. Landscape phones and tablets read as a t
 - Optional second translation shown under the primary translation in the ayah sheet
 - Export and import your settings, bookmarks, highlights and reading position as a portable JSON file
 - General settings: adaptable 2×2/1×4 theme picker, language picker, Western/Eastern numerals, and Arabic-only surah names with no romanization in Arabic mode
-- Arabic and English UI, Daylight/Sunset/Evening/Midnight themes, system accent color on Android
+- UI in English, Arabic and Traditional Chinese (中文, experimental AI translation until reviewed); unreviewed AI translations stay behind the opt-in Experimental UI Translation setting
+- Daylight/Sunset/Evening/Midnight themes, system accent color on Android
 
-## Download (0.3.2 beta)
+## Download (0.3.3 beta)
 
 Beta builds are published on GitHub Releases:
 
@@ -48,7 +49,7 @@ fvm flutter run -d <device-id>
 The app points at `https://waraq-qf.pdyq.fyi` (with a `workers.dev` fallback) by default.
 Override the content proxy with `--dart-define=WARAQ_API=https://...`. Full setup, architecture,
 data pipeline, Worker deploy, CI and release steps are in [DEVELOPMENT.md](DEVELOPMENT.md);
-UI translations are covered in [TRANSLATION.md](TRANSLATION.md).
+UI translations are covered in [TRANSLATION.md](TRANSLATION.md), and planning notes for voice recitation are in [docs/voice-recitation.md](docs/voice-recitation.md).
 
 ## Privacy & license
 

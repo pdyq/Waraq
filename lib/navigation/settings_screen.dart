@@ -164,6 +164,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     WaraqSettings settings,
     AsyncValue<bool> reachable,
   ) {
+    final uiLanguage = normalizeUiLanguage(
+      settings.uiLanguage,
+      includeExperimental: settings.experimentalUiTranslation,
+    );
     return ListView(
       padding: const EdgeInsets.only(top: 6, bottom: 40),
       children: [
@@ -185,26 +189,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               padding: _kRowPadding,
               title: Text(l10n.language),
               subtitle: Text(
-                _nativeLanguage(settings.uiLanguage),
+                nativeLanguageName(uiLanguage),
                 style: TextStyle(
-                  fontFamily: settings.uiLanguage == 'ar'
-                      ? kArabicFontFamily
-                      : null,
+                  fontFamily: uiLanguage == 'ar' ? kArabicFontFamily : null,
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
               trailing: const Icon(AppIcons.chevronForward, size: 16),
               onTap: () async {
-                final codes = [
-                  for (final locale in AppLocalizations.supportedLocales)
-                    locale.languageCode,
-                ];
+                final codes = availableUiLocaleIds(
+                  includeExperimental: settings.experimentalUiTranslation,
+                );
                 final picked = await _showChoice<String>(
                   context,
                   title: l10n.language,
                   values: codes,
-                  labelOf: _nativeLanguage,
-                  initialIndex: codes.indexOf(settings.uiLanguage),
+                  labelOf: nativeLanguageName,
+                  initialIndex: codes.indexOf(uiLanguage),
                 );
                 if (picked == null) return;
                 ref
@@ -392,6 +393,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   .setTranslationEdition(id),
             ),
             const _SecondTranslationTile(),
+            CupertinoListTile(
+              leading: const _IconTile(AppIcons.translate),
+              padding: _kRowPadding,
+              title: Text(l10n.experimentalUiTranslation),
+              subtitle: Text(
+                l10n.experimentalUiTranslationHint,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: AdaptiveSwitch(
+                value: settings.experimentalUiTranslation,
+                onChanged: (value) => ref
+                    .read(settingsProvider.notifier)
+                    .setExperimentalUiTranslation(value),
+              ),
+              onTap: () => ref
+                  .read(settingsProvider.notifier)
+                  .setExperimentalUiTranslation(
+                    !settings.experimentalUiTranslation,
+                  ),
+            ),
             _CupertinoEditionTile(
               kind: 'tafsir',
               icon: AppIcons.article,
@@ -523,6 +545,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     AsyncValue<List<Reciter>> reciters,
     AsyncValue<bool> reachable,
   ) {
+    final uiLanguage = normalizeUiLanguage(
+      settings.uiLanguage,
+      includeExperimental: settings.experimentalUiTranslation,
+    );
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
@@ -540,16 +566,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _themeControl(l10n, settings),
               const SizedBox(height: 12),
               AdaptiveMenuField<String>(
-                value: AppLocalizations.supportedLocales.any(
-                  (locale) => locale.languageCode == settings.uiLanguage,
-                )
-                    ? settings.uiLanguage
-                    : AppLocalizations.supportedLocales.first.languageCode,
-                items: [
-                  for (final locale in AppLocalizations.supportedLocales)
-                    locale.languageCode,
-                ],
-                labelOf: _nativeLanguage,
+                value: uiLanguage,
+                items: availableUiLocaleIds(
+                  includeExperimental: settings.experimentalUiTranslation,
+                ),
+                labelOf: nativeLanguageName,
                 onChanged: (language) => ref
                     .read(settingsProvider.notifier)
                     .update((s) => s.copyWith(uiLanguage: language)),
@@ -666,6 +687,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 8),
               const _SecondTranslationTile(),
+              const SizedBox(height: 4),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.experimentalUiTranslation),
+                subtitle: Text(l10n.experimentalUiTranslationHint),
+                value: settings.experimentalUiTranslation,
+                onChanged: (value) => ref
+                    .read(settingsProvider.notifier)
+                    .setExperimentalUiTranslation(value),
+              ),
             ],
           ),
         ),
@@ -817,9 +848,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ],
     );
   }
-
-  String _nativeLanguage(String code) =>
-      kLocaleNativeNames[code] ?? code.toUpperCase();
 
   Widget _numeralsControl(AppLocalizations l10n, WaraqSettings settings) {
     return _glassSegment(

@@ -297,18 +297,24 @@ class _WelcomePage extends ConsumerWidget {
                   Center(
                     child: _glassSegment(
                       AdaptiveSegmented<String>(
-                        value: settings.uiLanguage,
+                        value: normalizeUiLanguage(
+                          settings.uiLanguage,
+                          includeExperimental:
+                              settings.experimentalUiTranslation,
+                        ),
                         transparentBackground: true,
                         onChanged: (language) => controller.update(
                           (s) => s.copyWith(uiLanguage: language),
                         ),
                         children: {
-                          for (final locale in AppLocalizations.supportedLocales)
-                            locale.languageCode: Text(
-                              kLocaleNativeNames[locale.languageCode] ??
-                                  locale.languageCode.toUpperCase(),
+                          for (final id in availableUiLocaleIds(
+                            includeExperimental:
+                                settings.experimentalUiTranslation,
+                          ))
+                            id: Text(
+                              nativeLanguageName(id),
                               style: TextStyle(
-                                fontFamily: locale.languageCode == 'ar'
+                                fontFamily: id == 'ar'
                                     ? kArabicFontFamily
                                     : null,
                                 fontSize: 17,
