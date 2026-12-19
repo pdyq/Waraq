@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:qvp_flutter/qvp_flutter.dart';
@@ -8,6 +9,10 @@ import '../../content/tajweed.dart';
 import '../../core/refs.dart';
 import '../zoom_normalize.dart';
 import 'mushaf_engine.dart';
+
+/// Hold time before a highlight-mode drag starts. Much shorter than the
+/// default 500 ms long-press so selecting words feels immediate.
+const Duration _kHighlightDragDelay = Duration(milliseconds: 140);
 
 class QvpMushafEngine implements MushafEngine {
   QvpEngine? _engine;
@@ -324,66 +329,84 @@ class _QvpPageHandle implements MushafPageHandle {
         _padBottom = spec.padBottom;
         _stretchWidth = spec.stretchWidth;
         _scheduleNormalize();
-        final pageView = GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onLongPressStart: (details) {
-            final hit = hitTest(details.localPosition);
-            if (hit == null) return;
-            HapticFeedback.mediumImpact();
-            if (highlightMode) {
-              onHighlightDragStart?.call(hit);
-            } else {
-              onAyahLongPress?.call(hit);
+        final pageContent = QvpPageView(
+          page: page,
+          controller: controller,
+          layout: QvpViewLayout(
+            padTop: spec.padTop,
+            padBottom: spec.padBottom,
+            padSide: spec.padSide,
+            lineSpacing: 1,
+            fillHeight: spec.fillHeight,
+            surahFrames: false,
+          ),
+          paper: spec.paper,
+          defaultInk: spec.ink,
+          paperShadow: false,
+          selectionEnabled: false,
+          panZoomEnabled: false,
+          onWordTap: (word, hit) {
+            final ayahHit = _ayahHitOf(hit.wordKey, hit.word);
+            if (ayahHit != null) {
+              if (highlightMode) {
+                onHighlightTap?.call(ayahHit);
+              } else {
+                onAyahTap?.call(ayahHit);
+              }
+            } else if (!highlightMode) {
+              onTap?.call();
             }
           },
-          onLongPressMoveUpdate: highlightMode
-              ? (details) {
-                  final hit = hitTest(details.localPosition);
-                  if (hit != null) onHighlightDragUpdate?.call(hit);
-                }
-              : null,
-          onLongPressEnd: highlightMode
-              ? (_) => onHighlightDragEnd?.call()
-              : null,
-          onLongPressCancel: highlightMode
-              ? () => onHighlightDragEnd?.call()
-              : null,
-          child: QvpPageView(
-            page: page,
-            controller: controller,
-            layout: QvpViewLayout(
-              padTop: spec.padTop,
-              padBottom: spec.padBottom,
-              padSide: spec.padSide,
-              lineSpacing: 1,
-              fillHeight: spec.fillHeight,
-              surahFrames: false,
-            ),
-            paper: spec.paper,
-            defaultInk: spec.ink,
-            paperShadow: false,
-            selectionEnabled: false,
-            panZoomEnabled: false,
-            onWordTap: (word, hit) {
-              final ayahHit = _ayahHitOf(hit.wordKey, hit.word);
-              if (ayahHit != null) {
-                if (highlightMode) {
-                  onHighlightTap?.call(ayahHit);
-                } else {
-                  onAyahTap?.call(ayahHit);
-                }
-              } else if (!highlightMode) {
-                onTap?.call();
-              }
-            },
-            onDecorationTap: (decoration, hit) {
-              if (!highlightMode) onTap?.call();
-            },
-            onEmptyTap: () {
-              if (!highlightMode) onTap?.call();
-            },
-          ),
+          onDecorationTap: (decoration, hit) {
+            if (!highlightMode) onTap?.call();
+          },
+          onEmptyTap: () {
+            if (!highlightMode) onTap?.call();
+          },
         );
+        final Widget pageView;
+        if (highlightMode) {
+          pageView = RawGestureDetector(
+            behavior: HitTestBehavior.translucent,
+            gestures: {
+              LongPressGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                      LongPressGestureRecognizer>(
+                () => LongPressGestureRecognizer(
+                  duration: _kHighlightDragDelay,
+                ),
+                (instance) {
+                  instance.onLongPressStart = (details) {
+                    final hit = hitTest(details.localPosition);
+                    if (hit == null) return;
+                    HapticFeedback.mediumImpact();
+                    onHighlightDragStart?.call(hit);
+                  };
+                  instance.onLongPressMoveUpdate = (details) {
+                    final hit = hitTest(details.localPosition);
+                    if (hit != null) onHighlightDragUpdate?.call(hit);
+                  };
+                  instance.onLongPressEnd =
+                      (_) => onHighlightDragEnd?.call();
+                  instance.onLongPressCancel =
+                      () => onHighlightDragEnd?.call();
+                },
+              ),
+            },
+            child: pageContent,
+          );
+        } else {
+          pageView = GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onLongPressStart: (details) {
+              final hit = hitTest(details.localPosition);
+              if (hit == null) return;
+              HapticFeedback.mediumImpact();
+              onAyahLongPress?.call(hit);
+            },
+            child: pageContent,
+          );
+        }
         return ValueListenableBuilder<double>(
           valueListenable: _stretchX,
           child: pageView,
