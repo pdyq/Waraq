@@ -135,6 +135,14 @@ class AboutScreen extends ConsumerWidget {
                 ?.copyWith(color: scheme.primary),
           ),
           const SizedBox(height: 8),
+          SelectableText(l10n.aboutGruvbox, style: theme.textTheme.bodySmall),
+          const SizedBox(height: 4),
+          SelectableText(
+            'https://github.com/morhetz/gruvbox',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: scheme.primary),
+          ),
+          const SizedBox(height: 8),
           SelectableText(l10n.fontCredit, style: theme.textTheme.bodySmall),
           const SizedBox(height: 8),
           SelectableText(

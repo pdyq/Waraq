@@ -50,7 +50,7 @@
   "westernNumerals": "0123",
   "easternNumerals": "٠١٢٣",
   "paper": "Daylight",
-  "sepia": "Solarized Light",
+  "sepia": "Sunset",
   "night": "Midnight",
   "alwaysShowPageNumber": "Always show page number",
   "sources": "Sources and credits",
@@ -165,7 +165,7 @@
   "guideTabTajweed": "Tajweed",
   "allowStretching": "Allow stretching",
   "allowStretchingHint": "Capped at 1.3×. Fills landscape blank space, but may look unusual.",
-  "evening": "Solarized Dark",
+  "evening": "Evening",
   "autoSync": "Automatic sync",
   "autoSyncHint": "Refresh translations and tafsir.",
   "syncEveryDay": "1 day",
@@ -343,5 +343,6 @@
   "playbackErrorWith": "Playback failed: {error}",
   "ayahWithPage": "{ayah} · {page}",
   "guideWelcomeTitle": "Welcome to Waraq",
+  "aboutGruvbox": "Sunset and Evening palettes adapted from Gruvbox by Pavel Pertsev (morhetz), MIT license.",
   "guideWelcomeDetail": "Pick a language, a theme, and whether to colour Tajweed. You can change these anytime in Settings."
 }

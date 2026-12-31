@@ -50,7 +50,7 @@
   "westernNumerals": "0123",
   "easternNumerals": "٠١٢٣",
   "paper": "白天",
-  "sepia": "Solarized 淺色",
+  "sepia": "日落",
   "night": "午夜",
   "alwaysShowPageNumber": "始終顯示頁碼",
   "sources": "來源與致謝",
@@ -165,7 +165,7 @@
   "guideTabTajweed": "誦讀規則",
   "allowStretching": "允許拉伸",
   "allowStretchingHint": "上限為 1.3 倍，可填滿橫向空白，但外觀可能較不尋常",
-  "evening": "Solarized 深色",
+  "evening": "黃昏",
   "autoSync": "自動同步",
   "autoSyncHint": "重新整理譯文與注釋",
   "syncEveryDay": "1 天",
@@ -343,5 +343,6 @@
   "playbackErrorWith": "播放失敗：{error}",
   "ayahWithPage": "{ayah} · {page}",
   "guideWelcomeTitle": "歡迎使用 Waraq",
+  "aboutGruvbox": "日落與黃昏配色改編自 Pavel Pertsev（morhetz）的 Gruvbox，MIT 授權。",
   "guideWelcomeDetail": "選擇語言、主題，以及是否為誦讀規則著色。你隨時可以在設定中變更這些選項。"
 }

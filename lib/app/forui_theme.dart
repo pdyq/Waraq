@@ -18,12 +18,12 @@ FThemeData buildForuiTheme({
   final dark = brightness == Brightness.dark;
   final canvas = paperCanvas(paper, brightness);
   final label = scheme.onSurface;
-  final solarized =
+  final gruvbox =
       paper == PaperTheme.sepia || paper == PaperTheme.evening;
-  final useSchemePrimary = accent != null || solarized;
+  final useSchemePrimary = accent != null || gruvbox;
   // Pure white selected buttons/switches glare in dark paper themes. Use a
-  // raised warm-neutral surface with light ink instead; Solarized and system
-  // accent themes keep their blue primary instead.
+  // raised warm-neutral surface with light ink instead; Gruvbox and system
+  // accent themes keep their warm orange/blue primary instead.
   final primary = useSchemePrimary
       ? scheme.primary
       : (dark

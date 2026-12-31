@@ -28,7 +28,7 @@ inside the ayah sheet for word-by-word. Landscape phones and tablets read as a t
 - General settings: adaptable 2×2/1×4 theme picker, language picker, Western/Eastern numerals, and Arabic-only surah names with no romanization in Arabic mode
 - UI in English, Arabic and Traditional Chinese (中文, `zh-Hant`); unreviewed AI-drafted interface locales can be gated behind the Experimental UI Translation setting
 - Forui-based interface components and theming across all four reading themes
-- Daylight/Solarized Light/Solarized Dark/Midnight themes, system accent color on Android
+- Daylight/Sunset/Evening/Midnight themes (Sunset and Evening are Gruvbox palettes), system accent color on Android
 
 ## Download (0.4.0 beta)
 
@@ -73,6 +73,8 @@ Required attribution (also shown in the app's About screen):
 - **Page-turn animation:** Based on [page_turn_animation](https://github.com/resengi/page_turn_animation)
   by resengi (MIT license; see `packages/page_turn_animation/LICENSE`), vendored locally and
   modified so backward drags follow the finger.
+- **Gruvbox themes:** The Sunset and Evening palettes are adapted from
+  [Gruvbox](https://github.com/morhetz/gruvbox) by Pavel Pertsev (morhetz), MIT license.
 - **Icons:** The highlight pen icon is from [Lucide](https://lucide.dev) (ISC license; see
   `assets/icons/LICENSE-lucide.txt`).
 - **Fonts:** Amiri (SIL OFL 1.1, license in `assets/fonts/OFL.txt`) for Arabic UI; KFGQPC
