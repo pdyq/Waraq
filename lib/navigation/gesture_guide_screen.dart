@@ -557,13 +557,10 @@ class _GuideDiagramState extends State<_GuideDiagram>
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  SizedBox(
+                  const SizedBox(
                     width: 42,
                     height: 42,
-                    child: CircularProgressIndicator(
-                      value: t < 0.5 ? t / 0.5 : 1,
-                      strokeWidth: 2.4,
-                    ),
+                    child: FCircularProgress(),
                   ),
                   _finger(scheme, size: 20),
                 ],

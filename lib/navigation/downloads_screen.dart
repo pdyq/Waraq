@@ -182,22 +182,22 @@ class _ContentDownloadTabState extends ConsumerState<_ContentDownloadTab>
                     style: theme.textTheme.bodyMedium,
                   ),
                 ),
-                IconButton(
+                ForuiIconButton(
                   tooltip: l10n.download,
                   onPressed: selectedCount == 0
                       ? null
                       : () => _actionSelected(_downloadSelected),
-                  icon: const Icon(AppIcons.download),
+                  icon: AppIcons.download,
                 ),
-                IconButton(
+                ForuiIconButton(
                   tooltip: l10n.delete,
                   onPressed: canDelete ? _deleteSelected : null,
-                  icon: const Icon(AppIcons.delete),
+                  icon: AppIcons.delete,
                 ),
-                IconButton(
+                ForuiIconButton(
                   tooltip: l10n.close,
                   onPressed: _exitSelection,
-                  icon: const Icon(AppIcons.close),
+                  icon: AppIcons.close,
                 ),
               ] else ...[
                 Expanded(
@@ -526,22 +526,22 @@ class _RecitationDownloadTabState extends ConsumerState<_RecitationDownloadTab>
                     style: theme.textTheme.bodyMedium,
                   ),
                 ),
-                IconButton(
+                ForuiIconButton(
                   tooltip: l10n.download,
                   onPressed: selectedCount == 0
                       ? null
                       : _downloadSelected,
-                  icon: const Icon(AppIcons.download),
+                  icon: AppIcons.download,
                 ),
-                IconButton(
+                ForuiIconButton(
                   tooltip: l10n.delete,
                   onPressed: canDelete ? _deleteSelected : null,
-                  icon: const Icon(AppIcons.delete),
+                  icon: AppIcons.delete,
                 ),
-                IconButton(
+                ForuiIconButton(
                   tooltip: l10n.close,
                   onPressed: _exitSelection,
-                  icon: const Icon(AppIcons.close),
+                  icon: AppIcons.close,
                 ),
               ] else ...[
                 Expanded(

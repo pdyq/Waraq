@@ -667,20 +667,14 @@ class _WbwHeader extends StatelessWidget {
                   ),
                   const Spacer(),
                   if (!isArabicUi(context)) ...[
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints:
-                          const BoxConstraints.tightFor(width: 34, height: 34),
+                    ForuiIconButton(
                       tooltip: l10n.transliteration,
                       onPressed: onToggleTransliteration,
-                      icon: Icon(
-                        AppIcons.translate,
-                        size: 19,
-                        color: showTransliteration
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.onSurfaceVariant,
-                      ),
+                      icon: AppIcons.translate,
+                      size: 19,
+                      color: showTransliteration
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: 2),
                   ],

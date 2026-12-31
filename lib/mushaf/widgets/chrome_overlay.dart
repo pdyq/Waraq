@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/cupertino.dart' show CupertinoButton;
+import 'package:forui/forui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/adaptive.dart';
 import '../../app/app_icons.dart';
+import '../../app/forui_controls.dart';
 import '../../app/glass.dart';
 import '../../app/labels.dart';
 import '../../app/numerals.dart';
@@ -916,10 +917,8 @@ class _PickerRow extends StatelessWidget {
         : current
             ? scheme.primary.withValues(alpha: 0.09)
             : null;
-    return CupertinoButton(
-      padding: EdgeInsets.zero,
-      pressedOpacity: 0.4,
-      onPressed: onTap,
+    return FTappable(
+      onPress: onTap,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 6),
         padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -987,29 +986,44 @@ class _BarAction extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    if (useCupertino) {
-      return Semantics(
-        button: true,
-        label: tooltip,
-        onTap: onPressed,
-        child: ExcludeSemantics(
-          child: CupertinoButton(
-            padding: const EdgeInsets.all(9),
-            minSize: 38,
-            pressedOpacity: 0.35,
-            onPressed: onPressed,
-            child: Icon(icon, color: color, size: 23),
-          ),
-        ),
+  Widget build(BuildContext context) => ForuiIconButton(
+        tooltip: tooltip,
+        icon: icon,
+        color: color,
+        size: 23,
+        buttonSize: FButtonSizeVariant.xs,
+        onPressed: onPressed,
       );
-    }
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: Icon(icon, color: color),
-    );
-  }
+}
+
+Color _inkColor(String hex) {
+  final cleaned = hex.replaceFirst('#', '');
+  final value = int.parse(cleaned, radix: 16);
+  return Color(cleaned.length == 8 ? value : 0xFF000000 | value);
+}
+
+class _TopIconAction extends StatelessWidget {
+  const _TopIconAction({
+    required this.tooltip,
+    required this.icon,
+    required this.color,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => ForuiIconButton(
+        tooltip: tooltip,
+        icon: icon,
+        color: color,
+        size: 21,
+        buttonSize: FButtonSizeVariant.xs,
+        onPressed: onPressed,
+      );
 }
 
 class _TopBarShell extends StatelessWidget {
@@ -1082,55 +1096,6 @@ class _BottomBarShell extends StatelessWidget {
         margin: EdgeInsets.zero,
         child: child,
       ),
-    );
-  }
-}
-
-Color _inkColor(String hex) {
-  final cleaned = hex.replaceFirst('#', '');
-  final value = int.parse(cleaned, radix: 16);
-  return Color(cleaned.length == 8 ? value : 0xFF000000 | value);
-}
-
-class _TopIconAction extends StatelessWidget {
-  const _TopIconAction({
-    required this.tooltip,
-    required this.icon,
-    required this.color,
-    required this.onPressed,
-  });
-
-  final String tooltip;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    if (useCupertino) {
-      return Semantics(
-        button: true,
-        label: tooltip,
-        onTap: onPressed,
-        child: ExcludeSemantics(
-          child: CupertinoButton(
-            padding: const EdgeInsets.all(6),
-            minSize: 32,
-            pressedOpacity: 0.35,
-            onPressed: onPressed,
-            child: Icon(icon, color: color, size: 21),
-          ),
-        ),
-      );
-    }
-    return IconButton(
-      tooltip: tooltip,
-      padding: const EdgeInsets.all(6),
-      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
-      iconSize: 21,
-      color: color,
-      onPressed: onPressed,
-      icon: Icon(icon),
     );
   }
 }
