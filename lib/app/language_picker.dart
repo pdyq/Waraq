@@ -34,7 +34,6 @@ class LanguagePickerTile extends ConsumerWidget {
         },
       ),
       items: {for (final code in codes) nativeLanguageName(code): code},
-      expands: true,
       autoHide: true,
       contentConstraints: const FAutoWidthPortalConstraints(maxHeight: 280),
       label: Text(l10n.language),

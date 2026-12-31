@@ -11,7 +11,6 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../data/settings.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/locale_names.dart';
-import 'adaptive.dart';
 import 'forui_theme.dart';
 import 'numerals.dart';
 import 'providers.dart';
@@ -104,9 +103,9 @@ class _WaraqAppState extends ConsumerState<WaraqApp>
         settings.theme == PaperTheme.night || settings.theme == PaperTheme.evening
             ? Brightness.dark
             : Brightness.light;
-    final accent = useCupertino
-        ? null
-        : (ref.watch(systemAccentProvider) ?? kAndroidAccentFallback);
+    final accent = defaultTargetPlatform == TargetPlatform.android
+        ? (ref.watch(systemAccentProvider) ?? kAndroidAccentFallback)
+        : null;
     final language = normalizeUiLanguage(
       settings.uiLanguage,
       includeExperimental: settings.experimentalUiTranslation,

@@ -61,10 +61,40 @@ Future<T?> showAdaptiveSheet<T>(
     useSafeArea: true,
     mainAxisMaxRatio: heightFactor,
     constraints: BoxConstraints(maxHeight: maxHeight),
-    builder: (ctx) => SizedBox(
-      height: fitContent ? null : maxHeight,
-      child: builder(ctx),
-    ),
+    builder: (ctx) {
+      final theme = FTheme.of(ctx);
+      final content = fitContent
+          ? ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: builder(ctx),
+            )
+          : SizedBox(height: maxHeight, child: builder(ctx));
+      return Material(
+        color: theme.colors.background,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: Column(
+          mainAxisSize: fitContent ? MainAxisSize.min : MainAxisSize.max,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: theme.colors.border,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            if (fitContent)
+              Flexible(child: content)
+            else
+              Expanded(child: content),
+          ],
+        ),
+      );
+    },
   );
 }
 
@@ -86,7 +116,15 @@ Future<T?> showAdaptivePrompt<T>(
         maxWidth: maxWidth,
         maxHeight: maxHeight,
       ),
-      builder: (ctx, style) => builder(ctx),
+      builder: (ctx, style) => Material(
+        color: FTheme.of(ctx).colors.card,
+        clipBehavior: Clip.antiAlias,
+        borderRadius: BorderRadius.circular(20),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: builder(ctx),
+        ),
+      ),
     ),
   );
 }

@@ -30,7 +30,6 @@ class AdaptiveMenuField<T> extends StatelessWidget {
       ),
       items: {for (final item in items) labelOf(item): item},
       enabled: enabled,
-      expands: true,
       autoHide: true,
       contentConstraints: const FAutoWidthPortalConstraints(maxHeight: 340),
     );
