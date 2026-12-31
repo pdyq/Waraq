@@ -870,7 +870,7 @@ class _PageTurnViewState extends State<PageTurnView>
         ? Duration.zero
         : Duration(
             microseconds: (widget.duration.inMicroseconds *
-                    remaining.clamp(0.3, 1.0))
+                    remaining.clamp(0.25, 1.0))
                 .round(),
           );
     final settled = completes

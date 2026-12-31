@@ -71,6 +71,8 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   bool _veilPeeking = false;
   Timer? _tapTimer;
   bool _fancyTurning = false;
+  bool _scrollSettling = false;
+  int _tapSeq = 0;
   final Map<int, Offset> _pointerStarts = {};
 
   /// Breathing room between the text block and the chrome bars.
@@ -88,6 +90,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   /// Single tap toggles chrome (after the double-tap window); a second tap
   /// within that window toggles immersive reading instead.
   void _registerPageTap() {
+    _tapSeq++;
     if (_tapTimer != null) {
       _tapTimer!.cancel();
       _tapTimer = null;
@@ -195,16 +198,22 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
 
   void _onPointerUp(PointerUpEvent event) {
     final start = _pointerStarts[event.pointer];
+    final settlingPageTurn =
+        _fancyTurning && ref.read(settingsProvider).fancyPageTurn;
     if (start != null &&
-        _fancyTurning &&
-        ref.read(settingsProvider).fancyPageTurn &&
+        (settlingPageTurn || _scrollSettling) &&
         !_pinchActive &&
         _pointers.length == 1 &&
         (event.localPosition - start).distance <= 14 &&
         !ref.read(readerProvider).highlightMode) {
-      // The turn view absorbs touches while a sheet settles; still let a tap
-      // in that tail toggle the reader chrome instead of dropping it.
-      _registerPageTap();
+      // While a page turn or swipe settle owns the gesture, the page's own tap
+      // handler cannot receive this tap. Queue it for the end of the frame so
+      // it toggles chrome without double-firing if the page handled it.
+      final seq = _tapSeq;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _tapSeq != seq) return;
+        _registerPageTap();
+      });
     }
     _finishPointer(event.pointer);
   }
@@ -730,7 +739,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                   layout: spreadMode
                                       ? const PageTurnLayout.book()
                                       : const PageTurnLayout.single(),
-                                  duration: const Duration(milliseconds: 650),
+                                  duration: const Duration(milliseconds: 600),
                                   curve: Curves.easeOutCubic,
                                   style: PageTurnStyle(
                                     backgroundColor: palette.paper,
@@ -769,14 +778,20 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                       ),
                                 );
                               }
-                              return NotificationListener<ScrollStartNotification>(
+                              return NotificationListener<ScrollNotification>(
                                 onNotification: (notification) {
-                                  if (notification.dragDetails != null &&
-                                      !reader.highlightMode) {
-                                    _disengageFollow();
-                                    ref
-                                        .read(readerProvider.notifier)
-                                        .clearAyah();
+                                  if (notification is ScrollStartNotification) {
+                                    _scrollSettling = true;
+                                    if (notification.dragDetails != null &&
+                                        !reader.highlightMode) {
+                                      _disengageFollow();
+                                      ref
+                                          .read(readerProvider.notifier)
+                                          .clearAyah();
+                                    }
+                                  } else if (notification
+                                      is ScrollEndNotification) {
+                                    _scrollSettling = false;
                                   }
                                   return false;
                                 },
