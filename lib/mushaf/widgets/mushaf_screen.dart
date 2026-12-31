@@ -72,6 +72,12 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   Timer? _tapTimer;
   bool _fancyTurning = false;
   bool _scrollSettling = false;
+  bool _lastImmersiveActive = false;
+  double? _lastPadTop;
+  double? _lastPadBottom;
+  bool? _frozenImmersiveActive;
+  double? _frozenPadTop;
+  double? _frozenPadBottom;
   int _tapSeq = 0;
   final Map<int, Offset> _pointerStarts = {};
 
@@ -194,6 +200,24 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     _pinchStartPage = null;
     if (saved == null) return;
     if (_isOffPage(saved)) _jumpToPageInstant(saved);
+  }
+
+  bool get _layoutFrozen => _fancyTurning || _scrollSettling;
+
+  void _freezeLayout() {
+    _frozenImmersiveActive = _lastImmersiveActive;
+    _frozenPadTop = _lastPadTop;
+    _frozenPadBottom = _lastPadBottom;
+  }
+
+  void _unfreezeLayout() {
+    _frozenImmersiveActive = null;
+    _frozenPadTop = null;
+    _frozenPadBottom = null;
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   void _onPointerUp(PointerUpEvent event) {
@@ -521,6 +545,9 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     final l10n = AppLocalizations.of(context);
     final palette = paletteFor(settings.theme);
     final immersiveActive = reader.immersive && !reader.chromeVisible;
+    final layoutImmersive = _layoutFrozen && _frozenImmersiveActive != null
+        ? _frozenImmersiveActive!
+        : immersiveActive;
     final topInset = immersiveActive ? 0.0 : MediaQuery.paddingOf(context).top;
     final media = MediaQuery.paddingOf(context);
 
@@ -632,10 +659,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
             loading: () => const _BootScreen(),
             error: (error, stack) => _BootError(error: error),
             data: (_) => SafeArea(
-              top: !immersiveActive,
-              bottom: !immersiveActive,
-              left: !immersiveActive,
-              right: !immersiveActive,
+              top: !layoutImmersive,
+              bottom: !layoutImmersive,
+              left: !layoutImmersive,
+              right: !layoutImmersive,
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final spreadMode = useSpreadFor(
@@ -651,10 +678,19 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                       ? pagesForSpreadIndex(reader.spreadIndex)
                       : [reader.page];
                   final bars = _barExtents ?? estimateChromeBarExtents(context);
-                  final padTop =
+                  final rawPadTop =
                       immersiveActive ? 0.0 : bars.top + _chromeClearance;
-                  final padBottom =
+                  final rawPadBottom =
                       immersiveActive ? 0.0 : bars.bottom + _chromeClearance;
+                  _lastImmersiveActive = immersiveActive;
+                  _lastPadTop = rawPadTop;
+                  _lastPadBottom = rawPadBottom;
+                  final padTop = _layoutFrozen && _frozenPadTop != null
+                      ? _frozenPadTop!
+                      : rawPadTop;
+                  final padBottom = _layoutFrozen && _frozenPadBottom != null
+                      ? _frozenPadBottom!
+                      : rawPadBottom;
                   final veilVisible = hideText &&
                       audioActive &&
                       !reader.highlightMode &&
@@ -757,6 +793,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                   itemCount: kMadaniPageCount,
                                   onTurnStart: (details) {
                                     _fancyTurning = true;
+                                    _freezeLayout();
                                     if (details.cause == PageTurnCause.drag) {
                                       _disengageFollow();
                                       ref
@@ -764,7 +801,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                           .clearAyah();
                                     }
                                   },
-                                  onTurnEnd: (_) => _fancyTurning = false,
+                                  onTurnEnd: (_) {
+                                    _fancyTurning = false;
+                                    _unfreezeLayout();
+                                  },
                                   onPageChanged: (index) =>
                                       handlePageChanged(
                                         spreadMode
@@ -782,6 +822,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                 onNotification: (notification) {
                                   if (notification is ScrollStartNotification) {
                                     _scrollSettling = true;
+                                    _freezeLayout();
                                     if (notification.dragDetails != null &&
                                         !reader.highlightMode) {
                                       _disengageFollow();
@@ -792,6 +833,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                   } else if (notification
                                       is ScrollEndNotification) {
                                     _scrollSettling = false;
+                                    _unfreezeLayout();
                                   }
                                   return false;
                                 },
