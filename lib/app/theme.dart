@@ -36,16 +36,18 @@ MushafPalette paletteFor(PaperTheme theme) {
         chromeSurface: Color(0xE60B2E24),
       );
     case PaperTheme.sepia:
+      // Solarized Light: base3 paper with base00 ink.
       return const MushafPalette(
-        paper: Color(0xFFF4ECD8),
-        ink: '#3B2F22',
-        chromeSurface: Color(0xE63B2F22),
+        paper: Color(0xFFFDF6E3),
+        ink: '#657B83',
+        chromeSurface: Color(0xE6EEE8D5),
       );
     case PaperTheme.evening:
+      // Solarized Dark: base03 paper with base1 ink.
       return const MushafPalette(
-        paper: Color(0xFF211A12),
-        ink: '#EADFC8',
-        chromeSurface: Color(0xE62E2419),
+        paper: Color(0xFF002B36),
+        ink: '#93A1A1',
+        chromeSurface: Color(0xE6073642),
       );
     case PaperTheme.night:
       return const MushafPalette(
@@ -74,15 +76,17 @@ ColorScheme waraqColorScheme(
   late final Color secondary;
   switch (paper) {
     case PaperTheme.sepia:
-      surface = const Color(0xFFF7EFDD);
-      surfaceAlt = const Color(0xFFEADFC6);
-      label = const Color(0xFF3B2F22);
-      secondary = const Color(0xB33B2F22);
+      // Solarized Light: base3 surface, base2 highlight, base01 label.
+      surface = const Color(0xFFFDF6E3);
+      surfaceAlt = const Color(0xFFEEE8D5);
+      label = const Color(0xFF586E75);
+      secondary = const Color(0xB3586E75);
     case PaperTheme.evening:
-      surface = const Color(0xFF261E15);
-      surfaceAlt = const Color(0xFF352A1E);
-      label = const Color(0xFFEADFC8);
-      secondary = const Color(0xB3EADFC8);
+      // Solarized Dark: base02 surface, lifted highlight, base1 label.
+      surface = const Color(0xFF073642);
+      surfaceAlt = const Color(0xFF0A4653);
+      label = const Color(0xFF93A1A1);
+      secondary = const Color(0xB393A1A1);
     case PaperTheme.night:
       surface = const Color(0xFF000000);
       surfaceAlt = const Color(0xFF1A1A1A);
@@ -113,14 +117,20 @@ ColorScheme waraqColorScheme(
       outlineVariant: surfaceAlt,
     );
   }
+  final solarized =
+      paper == PaperTheme.sepia || paper == PaperTheme.evening;
+  final primary = solarized ? const Color(0xFF268BD2) : label;
+  final onPrimary = solarized
+      ? Colors.white
+      : (dark ? Colors.black : Colors.white);
   return ColorScheme.fromSeed(
     seedColor: label,
     brightness: dark ? Brightness.dark : Brightness.light,
   ).copyWith(
-    primary: label,
-    onPrimary: dark ? Colors.black : Colors.white,
+    primary: primary,
+    onPrimary: onPrimary,
     secondary: label,
-    onSecondary: dark ? Colors.black : Colors.white,
+    onSecondary: onPrimary,
     surface: surface,
     surfaceTint: surface,
     surfaceContainerLowest: surface,
@@ -140,9 +150,9 @@ Color paperCanvas(PaperTheme? paper, Brightness brightness) {
   final dark = brightness == Brightness.dark;
   switch (paper) {
     case PaperTheme.sepia:
-      return const Color(0xFFF0E6D1);
+      return const Color(0xFFEEE8D5);
     case PaperTheme.evening:
-      return const Color(0xFF17110C);
+      return const Color(0xFF002B36);
     case PaperTheme.night:
       return const Color(0xFF000000);
     case PaperTheme.paper:
