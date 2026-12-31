@@ -117,23 +117,12 @@ ColorScheme waraqColorScheme(
       outlineVariant: surfaceAlt,
     );
   }
-  final gruvbox =
-      paper == PaperTheme.sepia || paper == PaperTheme.evening;
-  final primary = paper == PaperTheme.sepia
-      ? const Color(0xFFAF3A03)
-      : paper == PaperTheme.evening
-          ? const Color(0xFFFE8019)
-          : label;
-  final onPrimary = gruvbox
-      ? (paper == PaperTheme.sepia
-          ? const Color(0xFFFBF1C7)
-          : const Color(0xFF1D2021))
-      : (dark ? Colors.black : Colors.white);
+  final onPrimary = dark ? Colors.black : Colors.white;
   return ColorScheme.fromSeed(
     seedColor: label,
     brightness: dark ? Brightness.dark : Brightness.light,
   ).copyWith(
-    primary: primary,
+    primary: label,
     onPrimary: onPrimary,
     secondary: label,
     onSecondary: onPrimary,
