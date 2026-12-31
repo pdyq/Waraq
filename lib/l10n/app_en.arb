@@ -344,5 +344,6 @@
   "ayahWithPage": "{ayah} · {page}",
   "guideWelcomeTitle": "Welcome to Waraq",
   "aboutGruvbox": "Sunset and Evening palettes adapted from Gruvbox by Pavel Pertsev (morhetz), MIT license.",
+  "aboutFlexoki": "Daylight and Midnight palettes adapted from Flexoki by Steph Ango, MIT license.",
   "guideWelcomeDetail": "Pick a language, a theme, and whether to colour Tajweed. You can change these anytime in Settings."
 }

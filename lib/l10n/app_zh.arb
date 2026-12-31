@@ -344,5 +344,6 @@
   "ayahWithPage": "{ayah} · {page}",
   "guideWelcomeTitle": "歡迎使用 Waraq",
   "aboutGruvbox": "日落與黃昏配色改編自 Pavel Pertsev（morhetz）的 Gruvbox，MIT 授權。",
+  "aboutFlexoki": "日光與午夜配色改編自 Steph Ango 的 Flexoki，MIT 授權。",
   "guideWelcomeDetail": "選擇語言、主題，以及是否為誦讀規則著色。你隨時可以在設定中變更這些選項。"
 }

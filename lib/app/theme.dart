@@ -30,10 +30,11 @@ class MushafPalette {
 MushafPalette paletteFor(PaperTheme theme) {
   switch (theme) {
     case PaperTheme.paper:
+      // Daylight (Flexoki Light): paper #FFFCF0 with black ink.
       return const MushafPalette(
-        paper: Color(0xFFFFFDF7),
-        ink: '#231F20',
-        chromeSurface: Color(0xE60B2E24),
+        paper: Color(0xFFFFFCF0),
+        ink: '#100F0F',
+        chromeSurface: Color(0xE6E6E4D9),
       );
     case PaperTheme.sepia:
       // Sunset (Gruvbox Light): bg0 paper with fg1 ink.
@@ -50,10 +51,11 @@ MushafPalette paletteFor(PaperTheme theme) {
         chromeSurface: Color(0xE63C3836),
       );
     case PaperTheme.night:
+      // Midnight (Flexoki Dark on AMOLED): pure black paper with base-200 ink.
       return const MushafPalette(
         paper: Color(0xFF000000),
-        ink: '#ECE9E1',
-        chromeSurface: Color(0xE61C1C1E),
+        ink: '#CECDC3',
+        chromeSurface: Color(0xE6000000),
       );
   }
 }
@@ -88,16 +90,25 @@ ColorScheme waraqColorScheme(
       label = const Color(0xFFEBDBB2);
       secondary = const Color(0xB3EBDBB2);
     case PaperTheme.night:
+      // Midnight (Flexoki Dark, AMOLED): pure black surfaces with base-200 ink.
       surface = const Color(0xFF000000);
-      surfaceAlt = const Color(0xFF1A1A1A);
-      label = const Color(0xFFF2F0EA);
-      secondary = const Color(0xB3F2F0EA);
+      surfaceAlt = const Color(0xFF1C1B1A);
+      label = const Color(0xFFCECDC3);
+      secondary = const Color(0xB3CECDC3);
     case PaperTheme.paper:
     case null:
-      surface = dark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFDF7);
-      surfaceAlt = dark ? const Color(0xFF2C2C2E) : const Color(0xFFEDEAE2);
-      label = dark ? Colors.white : const Color(0xFF231F20);
-      secondary = dark ? const Color(0xB3EBEBF5) : const Color(0xB3231F20);
+      if (dark) {
+        surface = const Color(0xFF000000);
+        surfaceAlt = const Color(0xFF1C1B1A);
+        label = const Color(0xFFCECDC3);
+        secondary = const Color(0xB3CECDC3);
+      } else {
+        // Daylight (Flexoki Light): paper #FFFCF0, ui #E6E4D9, tx-2 #6F6E69.
+        surface = const Color(0xFFFFFCF0);
+        surfaceAlt = const Color(0xFFE6E4D9);
+        label = const Color(0xFF100F0F);
+        secondary = const Color(0xB36F6E69);
+      }
   }
   if (accent != null) {
     final seeded = ColorScheme.fromSeed(
@@ -152,7 +163,8 @@ Color paperCanvas(PaperTheme? paper, Brightness brightness) {
       return const Color(0xFF000000);
     case PaperTheme.paper:
     case null:
-      return dark ? const Color(0xFF000000) : const Color(0xFFF5F2EA);
+      // Flexoki bg-2 for Daylight; pure AMOLED black in dark.
+      return dark ? const Color(0xFF000000) : const Color(0xFFF2F0E5);
   }
 }
 

@@ -269,5 +269,6 @@
   "ayahWithPage": "{ayah} · {page}",
   "guideWelcomeTitle": "مرحبًا بك في ورق",
   "aboutGruvbox": "تم تكييف لوحتي الغروب والمساء من Gruvbox من إعداد Pavel Pertsev (morhetz)، رخصة MIT.",
+  "aboutFlexoki": "تم تكييف لوحتي النهار ومنتصف الليل من Flexoki من إعداد Steph Ango، رخصة MIT.",
   "guideWelcomeDetail": "اختر اللغة والمظهر وتلوين التجويد. يمكنك تغييرها في أي وقت من الإعدادات."
 }
