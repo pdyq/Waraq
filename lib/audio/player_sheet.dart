@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 
 import '../app/adaptive.dart';
+import '../app/forui_controls.dart';
 import '../app/app_icons.dart';
 import '../app/labels.dart';
 import '../app/numerals.dart';
@@ -134,8 +135,11 @@ class _PlayerSheetState extends ConsumerState<PlayerSheet> {
                         color: theme.colorScheme.error,
                       ),
                     ),
-                    TextButton(
-                      onPressed: () {
+                    FButton(
+                      variant: FButtonVariant.ghost,
+                      size: FButtonSizeVariant.xs,
+                      mainAxisSize: MainAxisSize.min,
+                      onPress: () {
                         controller.playChapter(
                           widget.chapter,
                           reciter: state.reciter ?? settings.reciter,
@@ -151,21 +155,18 @@ class _PlayerSheetState extends ConsumerState<PlayerSheet> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                IconButton(
-                  iconSize: 28,
+                ForuiIconButton(
+                  icon: AppIcons.skipPrevious,
+                  size: 26,
+                  buttonSize: FButtonSizeVariant.sm,
                   tooltip: l10n.previousAyah,
                   onPressed: hasRecord ? () => controller.step(-1) : null,
-                  icon: const Icon(AppIcons.skipPrevious),
                 ),
-                const SizedBox(width: 6),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    shape: const CircleBorder(),
-                    padding: const EdgeInsets.all(14),
-                    backgroundColor: theme.colorScheme.primary,
-                    foregroundColor: theme.colorScheme.onPrimary,
-                  ),
-                  onPressed: () async {
+                const SizedBox(width: 8),
+                FButton(
+                  size: FButtonSizeVariant.lg,
+                  mainAxisSize: MainAxisSize.min,
+                  onPress: () async {
                     if (hasRecord) {
                       controller.toggle();
                     } else {
@@ -190,23 +191,25 @@ class _PlayerSheetState extends ConsumerState<PlayerSheet> {
                   },
                   child: Icon(
                     state.playing ? AppIcons.pause : AppIcons.play,
-                    size: 30,
+                    size: 24,
                     semanticLabel: state.playing ? l10n.pause : l10n.play,
                   ),
                 ),
-                const SizedBox(width: 6),
-                IconButton(
-                  iconSize: 28,
+                const SizedBox(width: 8),
+                ForuiIconButton(
+                  icon: AppIcons.skipNext,
+                  size: 26,
+                  buttonSize: FButtonSizeVariant.sm,
                   tooltip: l10n.nextAyah,
                   onPressed: hasRecord ? () => controller.step(1) : null,
-                  icon: const Icon(AppIcons.skipNext),
                 ),
-                const SizedBox(width: 6),
-                IconButton(
-                  iconSize: 24,
+                const SizedBox(width: 8),
+                ForuiIconButton(
+                  icon: AppIcons.delete,
+                  size: 22,
+                  buttonSize: FButtonSizeVariant.sm,
                   tooltip: l10n.clearPlayback,
                   onPressed: hasRecord ? () => controller.clear() : null,
-                  icon: const Icon(AppIcons.delete),
                 ),
               ],
             ),

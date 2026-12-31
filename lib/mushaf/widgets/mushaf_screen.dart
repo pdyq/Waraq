@@ -5,6 +5,9 @@ import 'package:flutter/foundation.dart'
     show ValueListenable, defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
+
+import '../../app/forui_controls.dart';
 import 'package:go_router/go_router.dart';
 import 'package:page_turn_animation/page_turn_animation.dart';
 
@@ -588,19 +591,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
             _highlightHintShown = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(l10n.highlightHint),
-                  duration: const Duration(seconds: 3),
-                  behavior: SnackBarBehavior.floating,
-                  margin: EdgeInsets.fromLTRB(
-                    16,
-                    0,
-                    16,
-                    MediaQuery.paddingOf(context).bottom + 104,
-                  ),
-                ),
-              );
+              showForuiToast(context, l10n.highlightHint);
             });
           }
         } else {
@@ -1099,33 +1090,43 @@ class _RangePickBanner extends StatelessWidget {
     final message = pick.target == RangePickTarget.start
         ? l10n.tapAyahForStart
         : l10n.tapAyahForEnd;
-    return Material(
-      color: theme.colorScheme.surface,
-      elevation: 3,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
-        child: Row(
-          children: [
-            Icon(
-              AppIcons.search,
-              size: 18,
-              color: theme.colorScheme.onSurfaceVariant,
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.12),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+      child: Row(
+        children: [
+          Icon(
+            AppIcons.search,
+            size: 18,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: theme.textTheme.bodySmall,
+              maxLines: 2,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                message,
-                style: theme.textTheme.bodySmall,
-                maxLines: 2,
-              ),
-            ),
-            TextButton(
-              onPressed: onCancel,
-              child: Text(l10n.cancel),
-            ),
-          ],
-        ),
+          ),
+          FButton(
+            variant: FButtonVariant.ghost,
+            size: FButtonSizeVariant.xs,
+            mainAxisSize: MainAxisSize.min,
+            onPress: onCancel,
+            child: Text(l10n.cancel),
+          ),
+        ],
       ),
     );
   }
@@ -1249,13 +1250,7 @@ class _BootScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
-      child: SizedBox(
-        width: 28,
-        height: 28,
-        child: CircularProgressIndicator(strokeWidth: 2.4),
-      ),
-    );
+    return const Center(child: FCircularProgress());
   }
 }
 
@@ -1283,8 +1278,8 @@ class _BootError extends ConsumerWidget {
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () => ref.invalidate(mushafReadyProvider),
+          FButton(
+            onPress: () => ref.invalidate(mushafReadyProvider),
             child: Text(l10n.tryAgain),
           ),
         ],
@@ -1306,23 +1301,27 @@ class _HighlightExitButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
-      child: Material(
-        color: scheme.surface,
-        shape: const CircleBorder(),
-        elevation: 4,
-        shadowColor: Colors.black.withValues(alpha: 0.35),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: 52,
-            height: 52,
-            child: Icon(
-              AppIcons.close,
-              size: 26,
-              color: const Color(0xFFD32F2F),
-              semanticLabel: label,
-            ),
+      child: FTappable(
+        onPress: onTap,
+        child: Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.35),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Icon(
+            AppIcons.close,
+            size: 26,
+            color: const Color(0xFFD32F2F),
+            semanticLabel: label,
           ),
         ),
       ),
@@ -1342,23 +1341,20 @@ class _HighlightSaveButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: label,
-      child: Material(
-        color: const Color(0xFF2E7D32),
-        shape: const CircleBorder(),
-        elevation: 4,
-        shadowColor: Colors.black.withValues(alpha: 0.35),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: 52,
-            height: 52,
-            child: Icon(
-              AppIcons.check,
-              size: 27,
-              color: Colors.white,
-              semanticLabel: label,
-            ),
+      child: FTappable(
+        onPress: onTap,
+        child: Container(
+          width: 52,
+          height: 52,
+          decoration: const BoxDecoration(
+            color: Color(0xFF2E7D32),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            AppIcons.check,
+            size: 27,
+            color: const Color(0xFFFFFFFF),
+            semanticLabel: label,
           ),
         ),
       ),

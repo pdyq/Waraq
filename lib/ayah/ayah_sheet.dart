@@ -1,12 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart' show CupertinoButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData, HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../app/adaptive.dart';
+import '../app/forui_controls.dart';
 import '../app/adaptive_menu.dart';
 import '../app/app_icons.dart';
 import '../app/edition_select.dart';
@@ -589,33 +590,24 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
     required IconData icon,
     double size = 22,
     required VoidCallback onPressed,
-  }) {
-    return Semantics(
-      button: true,
-      label: label,
-      child: CupertinoButton(
-        padding: const EdgeInsets.all(7),
+  }) =>
+      ForuiIconButton(
+        tooltip: label,
+        icon: icon,
+        size: size,
         onPressed: onPressed,
-        child: ExcludeSemantics(
-          child: Icon(icon, size: size),
-        ),
-      ),
-    );
-  }
+      );
 
   Widget _headerIconButton({
     required String tooltip,
     required IconData icon,
     required VoidCallback onPressed,
-  }) {
-    return IconButton(
-      tooltip: tooltip,
-      padding: const EdgeInsets.all(8),
-      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-      onPressed: onPressed,
-      icon: Icon(icon),
-    );
-  }
+  }) =>
+      ForuiIconButton(
+        tooltip: tooltip,
+        icon: icon,
+        onPressed: onPressed,
+      );
 }
 
 class _WbwHeader extends StatelessWidget {
@@ -1013,9 +1005,8 @@ class _WordCell extends StatelessWidget {
     final gloss = word.gloss;
     final posColor = grammarColorOf(context, grammar?.pos);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+    return FTappable(
+      onPress: onTap,
       child: Container(
         constraints: BoxConstraints(
           maxWidth: (MediaQuery.sizeOf(context).width * 0.62)
@@ -1528,11 +1519,7 @@ class _LoadingState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(
-              width: 22,
-              height: 22,
-              child: CircularProgressIndicator(strokeWidth: 2.2),
-            ),
+            const FCircularProgress(size: FCircularProgressSizeVariant.sm),
             const SizedBox(height: 12),
             Text(
               label,
@@ -1598,8 +1585,8 @@ class _OfflineState extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Center(
-          child: FilledButton(
-            onPressed: onRetry,
+          child: FButton(
+            onPress: onRetry,
             child: Text(l10n.retry),
           ),
         ),
@@ -1627,14 +1614,7 @@ class _CopySheet extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     await Clipboard.setData(ClipboardData(text: value));
     if (!context.mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        content: Text(l10n.copied),
-        duration: const Duration(milliseconds: 1200),
-      ),
-    );
+    showForuiToast(context, l10n.copied);
   }
 
   Future<void> _share(BuildContext context) async {
@@ -1681,10 +1661,10 @@ class _CopySheet extends StatelessWidget {
                 ),
               ),
             ),
-            IconButton(
+            ForuiIconButton(
               tooltip: l10n.share,
+              icon: AppIcons.share,
               onPressed: () => _share(context),
-              icon: const Icon(AppIcons.share),
             ),
           ],
         ),
@@ -1768,14 +1748,13 @@ class _CopySectionHeader extends StatelessWidget {
     return Row(
       children: [
         Expanded(child: Text(label, style: theme.textTheme.labelMedium)),
-        TextButton.icon(
-          onPressed: onCopy,
-          style: TextButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-          ),
-          icon: const Icon(AppIcons.copy, size: 15),
-          label: Text(l10n.copy),
+        FButton(
+          variant: FButtonVariant.ghost,
+          size: FButtonSizeVariant.xs,
+          mainAxisSize: MainAxisSize.min,
+          onPress: onCopy,
+          prefix: const Icon(AppIcons.copy, size: 15),
+          child: Text(l10n.copy),
         ),
       ],
     );

@@ -4,6 +4,7 @@ import 'package:forui/forui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app/adaptive.dart';
+import '../app/forui_controls.dart';
 import '../app/app_info.dart';
 import '../app/providers.dart';
 import '../l10n/app_localizations.dart';
@@ -22,9 +23,7 @@ class AboutScreen extends ConsumerWidget {
       if (!context.mounted) return;
     }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(AppLocalizations.of(context).noContent)),
-    );
+    showForuiToast(context, AppLocalizations.of(context).noContent);
   }
 
   @override

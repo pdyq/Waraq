@@ -1,8 +1,9 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 
 import '../app/adaptive.dart';
+import '../app/forui_controls.dart';
 import '../app/adaptive_menu.dart';
 import '../app/app_icons.dart';
 import '../app/labels.dart';
@@ -193,17 +194,12 @@ class _RangeSheetState extends ConsumerState<_RangeSheet> {
           ),
         ),
         const SizedBox(width: 4),
-        IconButton(
+        ForuiIconButton(
           onPressed: onPick,
           tooltip: AppLocalizations.of(context).pickOnMushaf,
-          visualDensity: VisualDensity.compact,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints.tightFor(width: 40, height: 36),
-          icon: Icon(
-            AppIcons.search,
-            size: 20,
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+          icon: AppIcons.search,
+          size: 20,
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       ],
     );
@@ -216,18 +212,11 @@ class _RangeSheetState extends ConsumerState<_RangeSheet> {
   }
 
   Widget _confirmButton(AppLocalizations l10n) {
-    if (useCupertino) {
-      return CupertinoButton.filled(
-        borderRadius: BorderRadius.circular(14),
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        onPressed: () => _confirm(l10n),
-        child: Text(l10n.confirm),
-      );
-    }
     return SizedBox(
       width: double.infinity,
-      child: FilledButton(
-        onPressed: () => _confirm(l10n),
+      child: FButton(
+        mainAxisSize: MainAxisSize.max,
+        onPress: () => _confirm(l10n),
         child: Text(l10n.confirm),
       ),
     );

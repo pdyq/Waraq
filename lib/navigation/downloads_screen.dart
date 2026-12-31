@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 
 import '../app/adaptive.dart';
+import '../app/forui_controls.dart';
 import '../app/app_icons.dart';
 import '../app/labels.dart';
 import '../app/numerals.dart';
@@ -431,17 +432,7 @@ class _ContentDownloadTabState extends ConsumerState<_ContentDownloadTab>
     _snack(AppLocalizations.of(context).deleted);
   }
 
-  void _snack(String message) {
-    final messenger = ScaffoldMessenger.of(context);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          duration: const Duration(milliseconds: 1400),
-        ),
-      );
-  }
+  void _snack(String message) => showForuiToast(context, message);
 }
 
 class _RecitationDownloadTab extends ConsumerStatefulWidget {
@@ -760,17 +751,7 @@ class _RecitationDownloadTabState extends ConsumerState<_RecitationDownloadTab>
     _snack(AppLocalizations.of(context).deleted);
   }
 
-  void _snack(String message) {
-    final messenger = ScaffoldMessenger.of(context);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(message),
-          duration: const Duration(milliseconds: 1400),
-        ),
-      );
-  }
+  void _snack(String message) => showForuiToast(context, message);
 }
 
 class _SurahRow extends StatelessWidget {
