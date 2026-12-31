@@ -41,9 +41,8 @@ class ColourGuideScreen extends ConsumerStatefulWidget {
   ConsumerState<ColourGuideScreen> createState() => _ColourGuideScreenState();
 }
 
-class _ColourGuideScreenState extends ConsumerState<ColourGuideScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 2, vsync: this);
+class _ColourGuideScreenState extends ConsumerState<ColourGuideScreen> {
+  final ValueNotifier<int> _tabs = ValueNotifier<int>(0);
 
   @override
   void dispose() {
@@ -70,22 +69,22 @@ class _ColourGuideScreenState extends ConsumerState<ColourGuideScreen>
                 children: [
                   Expanded(
                     child: FButton(
-                      variant: _tabs.index == 0
+                      variant: _tabs.value == 0
                           ? FButtonVariant.primary
                           : FButtonVariant.outline,
                       size: FButtonSizeVariant.sm,
-                      onPress: () => _tabs.animateTo(0),
+                      onPress: () => _tabs.value = 0,
                       child: Text(l10n.guideTabTajweed),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: FButton(
-                      variant: _tabs.index == 1
+                      variant: _tabs.value == 1
                           ? FButtonVariant.primary
                           : FButtonVariant.outline,
                       size: FButtonSizeVariant.sm,
-                      onPress: () => _tabs.animateTo(1),
+                      onPress: () => _tabs.value = 1,
                       child: Text(l10n.grammar),
                     ),
                   ),
@@ -94,12 +93,15 @@ class _ColourGuideScreenState extends ConsumerState<ColourGuideScreen>
             ),
           ),
           Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              children: [
-                _tajweedPage(context, l10n, theme),
-                _grammarPage(context, l10n, theme, scheme, language),
-              ],
+            child: ListenableBuilder(
+              listenable: _tabs,
+              builder: (context, _) => IndexedStack(
+                index: _tabs.value,
+                children: [
+                  _tajweedPage(context, l10n, theme),
+                  _grammarPage(context, l10n, theme, scheme, language),
+                ],
+              ),
             ),
           ),
         ],

@@ -386,11 +386,9 @@ class _HighlightPaletteOverlay extends ConsumerWidget {
             Positioned(
               top: top,
               right: right,
-              child: Material(
-                color: Colors.transparent,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                     colorButton(HighlightColor.yellow, l10n.highlightYellow, 0),
                     const SizedBox(height: 10),
                     colorButton(HighlightColor.red, l10n.highlightRed, 1),
@@ -421,7 +419,6 @@ class _HighlightPaletteOverlay extends ConsumerWidget {
                   ],
                 ),
               ),
-            ),
           ],
         );
       },

@@ -14,67 +14,75 @@ import '../data/highlights.dart';
 import '../l10n/app_localizations.dart';
 import '../mushaf/widgets/highlight_mode.dart';
 
-class BookmarksScreen extends ConsumerWidget {
+class BookmarksScreen extends ConsumerStatefulWidget {
   const BookmarksScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<BookmarksScreen> createState() => _BookmarksScreenState();
+}
+
+class _BookmarksScreenState extends ConsumerState<BookmarksScreen> {
+  final ValueNotifier<int> _tab = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final bookmarks = ref.watch(bookmarksProvider);
     final highlights = ref.watch(highlightsProvider);
-
-    return DefaultTabController(
-      length: 2,
-      child: AdaptiveScaffold(
-        title: l10n.bookmarks,
-        body: Column(
-          children: [
-            Builder(
-              builder: (context) {
-                final tab = DefaultTabController.of(context);
-                return Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                  child: ListenableBuilder(
-                    listenable: tab,
-                    builder: (context, _) => Row(
-                      children: [
-                        Expanded(
-                          child: FButton(
-                            variant: tab.index == 0
-                                ? FButtonVariant.primary
-                                : FButtonVariant.outline,
-                            size: FButtonSizeVariant.sm,
-                            onPress: () => tab.animateTo(0),
-                            child: Text(l10n.bookmarks),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: FButton(
-                            variant: tab.index == 1
-                                ? FButtonVariant.primary
-                                : FButtonVariant.outline,
-                            size: FButtonSizeVariant.sm,
-                            onPress: () => tab.animateTo(1),
-                            child: Text(l10n.highlightsTab),
-                          ),
-                        ),
-                      ],
+    return AdaptiveScaffold(
+      title: l10n.bookmarks,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: ListenableBuilder(
+              listenable: _tab,
+              builder: (context, _) => Row(
+                children: [
+                  Expanded(
+                    child: FButton(
+                      variant: _tab.value == 0
+                          ? FButtonVariant.primary
+                          : FButtonVariant.outline,
+                      size: FButtonSizeVariant.sm,
+                      onPress: () => _tab.value = 0,
+                      child: Text(l10n.bookmarks),
                     ),
                   ),
-                );
-              },
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FButton(
+                      variant: _tab.value == 1
+                          ? FButtonVariant.primary
+                          : FButtonVariant.outline,
+                      size: FButtonSizeVariant.sm,
+                      onPress: () => _tab.value = 1,
+                      child: Text(l10n.highlightsTab),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            Expanded(
-              child: TabBarView(
+          ),
+          Expanded(
+            child: ListenableBuilder(
+              listenable: _tab,
+              builder: (context, _) => IndexedStack(
+                index: _tab.value,
                 children: [
                   _BookmarksTab(bookmarks: bookmarks),
                   _HighlightsTab(highlights: highlights),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -348,12 +356,13 @@ class _EntryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
+    return FTappable(
+      onPress: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(14),
+        ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: Row(

@@ -22,9 +22,8 @@ class DownloadsScreen extends ConsumerStatefulWidget {
   ConsumerState<DownloadsScreen> createState() => _DownloadsScreenState();
 }
 
-class _DownloadsScreenState extends ConsumerState<DownloadsScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 3, vsync: this);
+class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
+  final ValueNotifier<int> _tabs = ValueNotifier<int>(0);
 
   @override
   void dispose() {
@@ -48,11 +47,11 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen>
                   for (var i = 0; i < 3; i++) ...[
                     Expanded(
                       child: FButton(
-                        variant: _tabs.index == i
+                        variant: _tabs.value == i
                             ? FButtonVariant.primary
                             : FButtonVariant.outline,
                         size: FButtonSizeVariant.sm,
-                        onPress: () => _tabs.animateTo(i),
+                        onPress: () => _tabs.value = i,
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
@@ -72,13 +71,16 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen>
             ),
           ),
           Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              children: const [
-                _ContentDownloadTab(tafsir: false),
-                _ContentDownloadTab(tafsir: true),
-                _RecitationDownloadTab(),
-              ],
+            child: ListenableBuilder(
+              listenable: _tabs,
+              builder: (context, _) => IndexedStack(
+                index: _tabs.value,
+                children: const [
+                  _ContentDownloadTab(tafsir: false),
+                  _ContentDownloadTab(tafsir: true),
+                  _RecitationDownloadTab(),
+                ],
+              ),
             ),
           ),
         ],

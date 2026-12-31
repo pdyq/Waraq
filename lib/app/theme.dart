@@ -1,8 +1,4 @@
-import 'package:flutter/cupertino.dart'
-    show
-        CupertinoPageTransitionsBuilder,
-        CupertinoTextThemeData,
-        CupertinoThemeData;
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -195,7 +191,7 @@ ThemeData buildWaraqTheme({
   final baseFont = arabicUi
       ? 'Amiri'
       : (useCupertino ? 'CupertinoSystemText' : null);
-  final base = ThemeData(
+  return ThemeData(
     colorScheme: scheme,
     useMaterial3: true,
     visualDensity: VisualDensity.standard,
@@ -205,91 +201,6 @@ ThemeData buildWaraqTheme({
     fontFamily: baseFont,
     splashFactory: useCupertino ? NoSplash.splashFactory : null,
     highlightColor: useCupertino ? Colors.transparent : null,
-    cupertinoOverrideTheme: useCupertino
-        ? CupertinoThemeData(
-            brightness: brightness,
-            primaryColor: scheme.primary,
-            primaryContrastingColor: scheme.onPrimary,
-            barBackgroundColor: scheme.surface,
-            scaffoldBackgroundColor: canvas,
-            textTheme: arabicUi
-                ? const CupertinoTextThemeData(
-                    textStyle: TextStyle(fontFamily: 'Amiri', fontSize: 18),
-                  )
-                : null,
-          )
-        : null,
-    // The paper scheme maps `outline` to the same tone as the switch track,
-    // which leaves the Material thumb and outline invisible when off.
-    switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? scheme.onPrimary
-            : scheme.onSurfaceVariant,
-      ),
-      trackColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? scheme.primary
-            : scheme.surfaceContainerHighest,
-      ),
-      trackOutlineColor: WidgetStateProperty.resolveWith(
-        (states) => states.contains(WidgetState.selected)
-            ? Colors.transparent
-            : scheme.onSurfaceVariant.withValues(alpha: 0.45),
-      ),
-    ),
-  );
-  final theme = base.copyWith(
-    appBarTheme: AppBarTheme(
-      backgroundColor: scheme.surface,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      centerTitle: false,
-    ),
-    listTileTheme: const ListTileThemeData(minVerticalPadding: 10),
-    // Material 3 Expressive: generous, rounded shapes and large corner radii
-    // across surfaces and controls.
-    cardTheme: CardThemeData(
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-    ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      showDragHandle: true,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-    ),
-    dialogTheme: DialogThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        shape: const StadiumBorder(),
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        shape: const StadiumBorder(),
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-      ),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(shape: const StadiumBorder()),
-    ),
-    segmentedButtonTheme: SegmentedButtonThemeData(
-      style: ButtonStyle(
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      ),
-    ),
-    snackBarTheme: SnackBarThemeData(
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-    ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
@@ -298,5 +209,4 @@ ThemeData buildWaraqTheme({
       },
     ),
   );
-  return theme;
 }

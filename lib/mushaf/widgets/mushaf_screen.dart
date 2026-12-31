@@ -617,9 +617,11 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: mushafSystemUiStyle(palette),
-        child: Scaffold(
-          backgroundColor: palette.paper,
-          body: ready.when(
+        child: FScaffold(
+          childPad: false,
+          child: ColoredBox(
+            color: palette.paper,
+            child: ready.when(
             loading: () => const _BootScreen(),
             error: (error, stack) => _BootError(error: error),
             data: (_) => SafeArea(
@@ -943,6 +945,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                 },
               ),
             ),
+          ),
           ),
         ),
       ),

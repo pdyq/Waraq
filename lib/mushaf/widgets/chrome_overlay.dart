@@ -38,7 +38,7 @@ ChromeBarExtents estimateChromeBarExtents(BuildContext context) {
   final scaler = MediaQuery.textScalerOf(context);
   if (useCupertino) {
     // Top bar: compact title + juz pill (34 pt row); bottom bar: the
-    // CupertinoButton action row (41 pt row). Taller text can grow either row.
+    // Picker action row (41 pt row). Taller text can grow either row.
     final topRow = math.max(34.0, scaler.scale(28.0));
     final bottomRow = math.max(41.0, scaler.scale(28.0));
     return ChromeBarExtents(top: topRow + 6, bottom: bottomRow + 7);
@@ -623,9 +623,8 @@ class _ChromeOverlayState extends ConsumerState<ChromeOverlay>
                 child: SizedBox(
                   width: metrics.width,
                   height: metrics.height,
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: ListView.builder(
+                  child: Builder(
+                    builder: (context) => ListView.builder(
                       key: hold ? _holdListKey : null,
                       controller: hold ? _holdController : _pickerController,
                       physics: hold
@@ -1036,14 +1035,19 @@ class _TopBarShell extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!useCupertino) {
       final scheme = Theme.of(context).colorScheme;
-      final bar = Material(
-        color: scheme.surfaceContainer,
-        surfaceTintColor: scheme.surfaceTint,
-        elevation: 1,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(8, 2 + topInset, 8, 4),
-          child: child,
+      final bar = Container(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainer,
+          boxShadow: [
+            BoxShadow(
+              color: scheme.shadow.withValues(alpha: 0.14),
+              blurRadius: 6,
+              offset: const Offset(0, 1),
+            ),
+          ],
         ),
+        padding: EdgeInsets.fromLTRB(8, 2 + topInset, 8, 4),
+        child: child,
       );
       return topInset == 0
           ? bar
@@ -1075,14 +1079,20 @@ class _BottomBarShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!useCupertino) {
-      final theme = Theme.of(context);
-      return Material(
-        color: theme.colorScheme.surfaceContainer,
-        elevation: 3,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 3),
-          child: child,
+      final scheme = Theme.of(context).colorScheme;
+      return Container(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainer,
+          boxShadow: [
+            BoxShadow(
+              color: scheme.shadow.withValues(alpha: 0.18),
+              blurRadius: 10,
+              offset: const Offset(0, -2),
+            ),
+          ],
         ),
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 3),
+        child: child,
       );
     }
     return Padding(

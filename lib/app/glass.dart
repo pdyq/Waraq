@@ -158,16 +158,23 @@ class _MaterialSurface extends StatelessWidget {
       opacity: opacity,
       child: Padding(
         padding: margin,
-        child: Material(
-          color: scheme.surfaceContainerHigh,
-          elevation: elevated ? 3 : 0,
-          shadowColor: scheme.shadow.withValues(alpha: 0.35),
-          borderRadius: borderRadius,
+        child: Container(
           clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: padding ?? EdgeInsets.zero,
-            child: child,
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: borderRadius,
+            boxShadow: elevated
+                ? [
+                    BoxShadow(
+                      color: scheme.shadow.withValues(alpha: 0.35),
+                      blurRadius: 12,
+                      offset: const Offset(0, 3),
+                    ),
+                  ]
+                : null,
           ),
+          padding: padding ?? EdgeInsets.zero,
+          child: child,
         ),
       ),
     );

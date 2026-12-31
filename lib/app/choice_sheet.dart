@@ -61,10 +61,12 @@ Future<Object?> showChoiceAllowingNone<T>(
 
 Widget _sheetSurface(BuildContext context, Widget child) {
   final theme = FTheme.of(context);
-  return Material(
-    color: theme.colors.background,
+  return Container(
     clipBehavior: Clip.antiAlias,
-    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+    decoration: BoxDecoration(
+      color: theme.colors.background,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+    ),
     child: child,
   );
 }

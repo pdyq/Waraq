@@ -72,10 +72,12 @@ Future<T?> showAdaptiveSheet<T>(
               child: builder(ctx),
             )
           : SizedBox(height: maxHeight, child: builder(ctx));
-      return Material(
-        color: theme.colors.background,
+      return Container(
         clipBehavior: Clip.antiAlias,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: theme.colors.background,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
         child: Column(
           mainAxisSize: fitContent ? MainAxisSize.min : MainAxisSize.max,
           children: [
@@ -119,10 +121,12 @@ Future<T?> showAdaptivePrompt<T>(
         maxWidth: maxWidth,
         maxHeight: maxHeight,
       ),
-      builder: (ctx, style) => Material(
-        color: FTheme.of(ctx).colors.card,
+      builder: (ctx, style) => Container(
         clipBehavior: Clip.antiAlias,
-        borderRadius: BorderRadius.circular(20),
+        decoration: BoxDecoration(
+          color: FTheme.of(ctx).colors.card,
+          borderRadius: BorderRadius.circular(20),
+        ),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: maxHeight),
           child: builder(ctx),

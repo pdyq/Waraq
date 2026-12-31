@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 
 import '../app/adaptive.dart';
 import '../app/app_icons.dart';
@@ -39,27 +40,26 @@ class TransportPill extends ConsumerWidget {
         final active = state.chapter != null;
         final ayah = state.cursor?.ayah;
 
-        return Material(
-          color: color.withValues(alpha: 0.08),
-          shape: StadiumBorder(
-            side: BorderSide(
-              color: color.withValues(alpha: 0.18),
-              width: 0.8,
+        return FTappable(
+          onLongPress: () {
+            HapticFeedback.mediumImpact();
+            showPlayerSheet(
+              context,
+              chapter: state.chapter ?? chapter,
+              startAyah: ayah ?? pageAyah,
+            );
+          },
+          child: Container(
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: color.withValues(alpha: 0.18),
+                width: 0.8,
+              ),
             ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onLongPress: () {
-              HapticFeedback.mediumImpact();
-              showPlayerSheet(
-                context,
-                chapter: state.chapter ?? chapter,
-                startAyah: ayah ?? pageAyah,
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
-              child: Row(
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+            child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _PillButton(
@@ -107,7 +107,6 @@ class TransportPill extends ConsumerWidget {
                 ],
               ),
             ),
-          ),
         );
       },
     );
@@ -182,11 +181,8 @@ class _VinylButtonState extends State<_VinylButton>
       button: true,
       enabled: widget.enabled,
       label: label,
-      child: InkResponse(
-        onTap: widget.onTap,
-        radius: 20,
-        containedInkWell: true,
-        highlightShape: BoxShape.circle,
+      child: FTappable(
+        onPress: widget.enabled ? widget.onTap : null,
         child: SizedBox(
           width: 40,
           height: 40,
@@ -304,11 +300,8 @@ class _PillButton extends StatelessWidget {
       button: true,
       enabled: enabled,
       label: label,
-      child: InkResponse(
-        onTap: onTap,
-        radius: 20,
-        containedInkWell: true,
-        highlightShape: BoxShape.circle,
+      child: FTappable(
+        onPress: onTap,
         child: ExcludeSemantics(
           child: SizedBox(
             width: 40,
