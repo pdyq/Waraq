@@ -192,7 +192,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 FTile(
                   title: Text(l10n.showGestureHints),
-                  suffix: const Icon(FLucideIcons.chevronRight, size: 18),
+                  subtitle: Text(l10n.gestureGuideSubtitle),
                   onPress: () => context.push('/gesture-guide'),
                 ),
               ],

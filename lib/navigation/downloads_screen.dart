@@ -799,74 +799,76 @@ class _SurahRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return ListTile(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      leading: selecting
-          ? Checkbox(value: selected, onChanged: (_) => onToggle())
-          : SizedBox(
-              width: 34,
-              child: Text(
-                formatNumerals(context, surah.number),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-      title: Text(surahDisplayName(context, surah.number)),
-      subtitle: Row(
+    final theme = FTheme.of(context);
+    final colors = theme.colors;
+    final Widget suffix;
+    if (active) {
+      suffix = const FCircularProgress(size: FCircularProgressSizeVariant.sm);
+    } else if (downloaded) {
+      suffix = Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          if (!isArabicUi(context)) ...[
-            Text(
-              surah.arabic,
-              textDirection: TextDirection.rtl,
-              style: TextStyle(
-                fontFamily: kArabicFontFamily,
-                fontSize: 16,
-                color: scheme.onSurface,
-              ),
+          Icon(FLucideIcons.check, size: 18, color: colors.foreground),
+          if (!selecting)
+            FButton(
+              variant: FButtonVariant.ghost,
+              size: FButtonSizeVariant.sm,
+              mainAxisSize: MainAxisSize.min,
+              onPress: onDelete,
+              child: const Icon(FLucideIcons.trash2, size: 16),
             ),
-            const SizedBox(width: 8),
-          ],
-          Text(
-            localizeNumerals(
-              context,
-              l10n.ayahCount(surah.ayahs),
+        ],
+      );
+    } else {
+      suffix = Icon(FLucideIcons.download, size: 18, color: colors.mutedForeground);
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      child: FTileGroup(
+        children: [
+          FTile(
+            selected: selecting && selected,
+            onPress: selecting ? onToggle : onTap,
+            onLongPress: onLongPress,
+            prefix: selecting
+                ? FCheckbox(value: selected, onChange: (_) => onToggle())
+                : SizedBox(
+                    width: 28,
+                    child: Text(
+                      formatNumerals(context, surah.number),
+                      textAlign: TextAlign.center,
+                      style: theme.typography.body.xs.copyWith(
+                        color: colors.mutedForeground,
+                      ),
+                    ),
+                  ),
+            title: Text(surahDisplayName(context, surah.number)),
+            subtitle: Row(
+              children: [
+                if (!isArabicUi(context)) ...[
+                  Text(
+                    surah.arabic,
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(
+                      fontFamily: kArabicFontFamily,
+                      fontSize: 16,
+                      color: colors.foreground,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Text(
+                  localizeNumerals(context, l10n.ayahCount(surah.ayahs)),
+                  style: theme.typography.body.xs.copyWith(
+                    color: colors.mutedForeground,
+                  ),
+                ),
+              ],
             ),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            suffix: suffix,
           ),
         ],
       ),
-      trailing: active
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : downloaded
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(AppIcons.checkCircle, size: 20, color: scheme.primary),
-                    if (!selecting)
-                      IconButton(
-                        tooltip: l10n.delete,
-                        visualDensity: VisualDensity.compact,
-                        onPressed: onDelete,
-                        icon: const Icon(AppIcons.delete, size: 18),
-                      ),
-                  ],
-                )
-              : Icon(
-                  AppIcons.download,
-                  size: 20,
-                  color: scheme.onSurfaceVariant,
-                ),
     );
   }
 }
@@ -895,156 +897,132 @@ class _RecitationSurahRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final theme = FTheme.of(context);
+    final colors = theme.colors;
     final current = record;
 
-    Widget trailing;
+    Widget suffix;
     if (current == null) {
-      trailing = Icon(
-        AppIcons.download,
-        size: 20,
-        color: scheme.onSurfaceVariant,
-      );
+      suffix = Icon(FLucideIcons.download, size: 18, color: colors.mutedForeground);
     } else if (current.isReady) {
-      trailing = Row(
+      suffix = Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(AppIcons.checkCircle, size: 20, color: scheme.primary),
+          Icon(FLucideIcons.check, size: 18, color: colors.foreground),
           if (!selecting && onDelete != null)
-            IconButton(
-              tooltip: l10n.delete,
-              visualDensity: VisualDensity.compact,
-              onPressed: onDelete,
-              icon: const Icon(AppIcons.delete, size: 19),
+            FButton(
+              variant: FButtonVariant.ghost,
+              size: FButtonSizeVariant.sm,
+              mainAxisSize: MainAxisSize.min,
+              onPress: onDelete,
+              child: const Icon(FLucideIcons.trash2, size: 16),
             ),
         ],
       );
     } else if (current.state == DownloadState.failed) {
-      trailing = Icon(AppIcons.refresh, size: 20, color: scheme.error);
+      suffix = Icon(FLucideIcons.circleAlert, size: 18, color: colors.error);
     } else if (current.state == DownloadState.paused) {
-      trailing = Icon(
-        AppIcons.play,
-        size: 20,
-        color: scheme.primary,
-      );
+      suffix = Icon(FLucideIcons.play, size: 18, color: colors.foreground);
     } else {
-      trailing = SizedBox(
-        width: 22,
-        height: 22,
-        child: CircularProgressIndicator(
-          value: current.state == DownloadState.queued ? null : current.progress,
-          strokeWidth: 2,
-        ),
-      );
+      suffix = const FCircularProgress(size: FCircularProgressSizeVariant.sm);
     }
 
-    return ListTile(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      leading: selecting
-          ? Checkbox(value: selected, onChanged: (_) => onToggle())
-          : SizedBox(
-              width: 34,
-              child: Text(
-                formatNumerals(context, surah.number),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-      title: Text(surahDisplayName(context, surah.number)),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      child: FTileGroup(
         children: [
-          Row(
-            children: [
-              if (!isArabicUi(context)) ...[
-                Text(
-                  surah.arabic,
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(
-                    fontFamily: kArabicFontFamily,
-                    fontSize: 16,
-                    color: scheme.onSurface,
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Text(
-                localizeNumerals(
-                  context,
-                  l10n.ayahCount(surah.ayahs),
-                ),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-          if (current != null &&
-              (current.state == DownloadState.downloading ||
-                  current.state == DownloadState.queued))
-            Padding(
-              padding: const EdgeInsets.only(top: 5),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
-                      child: LinearProgressIndicator(
-                        value: current.state == DownloadState.queued
-                            ? null
-                            : current.progress,
-                        minHeight: 3,
+          FTile(
+            selected: selecting && selected,
+            onPress: selecting ? onToggle : onTap,
+            onLongPress: onLongPress,
+            prefix: selecting
+                ? FCheckbox(value: selected, onChange: (_) => onToggle())
+                : SizedBox(
+                    width: 28,
+                    child: Text(
+                      formatNumerals(context, surah.number),
+                      textAlign: TextAlign.center,
+                      style: theme.typography.body.xs.copyWith(
+                        color: colors.mutedForeground,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    current.state == DownloadState.queued
-                        ? l10n.downloading
-                        : localizeNumerals(
-                            context,
-                            '${(current.progress * 100).round()}% · '
-                            '${_bytesLabel(current.bytes)}',
+            title: Text(surahDisplayName(context, surah.number)),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (!isArabicUi(context)) ...[
+                      Text(
+                        surah.arabic,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                          fontFamily: kArabicFontFamily,
+                          fontSize: 16,
+                          color: colors.foreground,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Text(
+                      localizeNumerals(context, l10n.ayahCount(surah.ayahs)),
+                      style: theme.typography.body.xs.copyWith(
+                        color: colors.mutedForeground,
+                      ),
+                    ),
+                  ],
+                ),
+                if (current != null &&
+                    (current.state == DownloadState.downloading ||
+                        current.state == DownloadState.queued))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(
+                      children: [
+                        const Expanded(child: FProgress()),
+                        const SizedBox(width: 8),
+                        Text(
+                          current.state == DownloadState.queued
+                              ? l10n.downloading
+                              : localizeNumerals(
+                                  context,
+                                  '${(current.progress * 100).round()}% · '
+                                  '${_bytesLabel(current.bytes)}',
+                                ),
+                          style: theme.typography.body.xs.copyWith(
+                            color: colors.mutedForeground,
                           ),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontSize: 11,
+                        ),
+                      ],
+                    ),
+                  )
+                else if (current != null &&
+                    current.state == DownloadState.failed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      localizeNumerals(
+                        context,
+                        l10n.downloadFailedWith(current.error ?? ''),
+                      ),
+                      style: theme.typography.body.xs.copyWith(
+                        color: colors.error,
+                      ),
                     ),
                   ),
-                ],
-              ),
+              ],
             ),
-          if (current != null &&
-              current.state == DownloadState.failed &&
-              current.error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Text(
-                localizeNumerals(
-                  context,
-                  l10n.downloadFailedWith(current.error ?? ''),
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.error,
-                  fontSize: 11.5,
-                ),
-              ),
-            ),
+            suffix: suffix,
+          ),
         ],
       ),
-      trailing: trailing,
     );
   }
-
   static String _bytesLabel(int bytes) {
     if (bytes < 1024) return '$bytes B';
     if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
     return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
+
 }
