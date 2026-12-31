@@ -172,12 +172,24 @@ class _AyahSheetState extends ConsumerState<_AyahSheet> {
   }
 
   Future<void> _play() async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showAdaptiveConfirm(
+      context,
+      title: l10n.startRecitation,
+      message: surahAyahMessage(context, _ayah.surah, _ayah.ayah),
+      confirmLabel: l10n.play,
+    );
+    if (!confirmed || !mounted) return;
     final settings = ref.read(settingsProvider);
-    await ref.read(audioControllerProvider).playAyah(
-          _ayah.surah,
-          _ayah.ayah,
-          reciter: settings.reciter,
-        );
+    final controller = ref.read(audioControllerProvider);
+    final ayah = _ayah;
+    // Close the ayah sheet so the mushaf is visible, then start playback.
+    Navigator.of(context).pop();
+    await controller.playAyah(
+      ayah.surah,
+      ayah.ayah,
+      reciter: settings.reciter,
+    );
   }
 
   void _toggleBookmark() {
