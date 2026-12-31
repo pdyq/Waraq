@@ -11,6 +11,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../data/settings.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/locale_names.dart';
+import 'app_icon.dart';
 import 'forui_theme.dart';
 import 'numerals.dart';
 import 'providers.dart';
@@ -33,7 +34,10 @@ class _WaraqAppState extends ConsumerState<WaraqApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _autoSync());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _autoSync();
+      unawaited(applyAppIcon(ref.read(settingsProvider).appIcon));
+    });
   }
 
   @override

@@ -226,6 +226,9 @@ class SettingsController extends StateNotifier<WaraqSettings> {
 
   void setTheme(PaperTheme theme) => update((s) => s.copyWith(theme: theme));
 
+  void setAppIcon(AppIconChoice choice) =>
+      update((s) => s.copyWith(appIcon: choice));
+
   void setNumeralStyle(NumeralStyle style) =>
       update((s) => s.copyWith(numeralStyle: style));
 

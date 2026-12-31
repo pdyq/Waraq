@@ -8,6 +8,8 @@ enum AutoSyncInterval { day, week, month, never }
 
 enum NumeralStyle { western, eastern }
 
+enum AppIconChoice { sunset, daylight, evening, midnight }
+
 extension AutoSyncIntervalX on AutoSyncInterval {
   /// How old the last sync must be before automatic sync runs.
   Duration? get maxAge => switch (this) {
@@ -23,6 +25,7 @@ class WaraqSettings {
   const WaraqSettings({
     this.alwaysShowPageNumber = false,
     this.theme = PaperTheme.paper,
+    this.appIcon = AppIconChoice.sunset,
     this.translationEdition = 20,
     this.tafsirEditionByLanguage = const {'ar': 91, 'en': 169},
     this.wordByWordEdition = 59,
@@ -48,6 +51,7 @@ class WaraqSettings {
 
   final bool alwaysShowPageNumber;
   final PaperTheme theme;
+  final AppIconChoice appIcon;
   final int translationEdition;
   final Map<String, int> tafsirEditionByLanguage;
   final int wordByWordEdition;
@@ -85,6 +89,7 @@ class WaraqSettings {
   WaraqSettings copyWith({
     bool? alwaysShowPageNumber,
     PaperTheme? theme,
+    AppIconChoice? appIcon,
     int? translationEdition,
     Map<String, int>? tafsirEditionByLanguage,
     int? wordByWordEdition,
@@ -110,6 +115,7 @@ class WaraqSettings {
     return WaraqSettings(
       alwaysShowPageNumber: alwaysShowPageNumber ?? this.alwaysShowPageNumber,
       theme: theme ?? this.theme,
+      appIcon: appIcon ?? this.appIcon,
       translationEdition: translationEdition ?? this.translationEdition,
       tafsirEditionByLanguage:
           tafsirEditionByLanguage ?? this.tafsirEditionByLanguage,
@@ -142,6 +148,7 @@ class WaraqSettings {
     return WaraqSettings(
       alwaysShowPageNumber: alwaysShowPageNumber,
       theme: theme,
+      appIcon: appIcon,
       translationEdition: translationEdition,
       tafsirEditionByLanguage: tafsirEditionByLanguage,
       wordByWordEdition: wordByWordEdition,
@@ -196,6 +203,7 @@ class WaraqSettings {
   Map<String, Object?> toJson() => {
         'alwaysShowPageNumber': alwaysShowPageNumber,
         'theme': theme.name,
+        'appIcon': appIcon.name,
         'translationEdition': translationEdition,
         'tafsirEditionByLanguage': tafsirEditionByLanguage,
         'wordByWordEdition': wordByWordEdition,
@@ -228,6 +236,10 @@ class WaraqSettings {
       theme: PaperTheme.values.firstWhere(
         (value) => value.name == json['theme'],
         orElse: () => fallback.theme,
+      ),
+      appIcon: AppIconChoice.values.firstWhere(
+        (value) => value.name == json['appIcon'],
+        orElse: () => fallback.appIcon,
       ),
       translationEdition: _migrateTranslation(
         json['translationEdition'] as int? ?? fallback.translationEdition,

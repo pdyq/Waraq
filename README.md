@@ -30,7 +30,7 @@ inside the ayah sheet for word-by-word. Landscape phones and tablets read as a t
 - Forui-based interface components and theming across all four reading themes
 - Daylight/Sunset/Evening/Midnight themes (Daylight and Midnight use Flexoki; Sunset and Evening use Gruvbox), system accent color on Android
 
-## Download (0.4.0 beta)
+## Download (0.4.1 beta)
 
 Beta builds are published on GitHub Releases:
 

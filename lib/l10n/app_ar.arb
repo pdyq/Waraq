@@ -46,6 +46,8 @@
   "speed": "السرعة",
   "theme": "المظهر",
   "general": "عام",
+  "appIcon": "أيقونة التطبيق",
+  "appIconFailed": "تعذّر تغيير أيقونة التطبيق.",
   "numerals": "الأرقام",
   "westernNumerals": "0123",
   "easternNumerals": "٠١٢٣",

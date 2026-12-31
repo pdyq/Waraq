@@ -46,6 +46,8 @@
   "speed": "Speed",
   "theme": "Theme",
   "general": "General",
+  "appIcon": "App icon",
+  "appIconFailed": "Couldn't change the app icon.",
   "numerals": "Numerals",
   "westernNumerals": "0123",
   "easternNumerals": "٠١٢٣",

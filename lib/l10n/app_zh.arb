@@ -46,6 +46,8 @@
   "speed": "速度",
   "theme": "主題",
   "general": "一般",
+  "appIcon": "應用程式圖示",
+  "appIconFailed": "無法變更應用程式圖示。",
   "numerals": "數字",
   "westernNumerals": "0123",
   "easternNumerals": "٠١٢٣",

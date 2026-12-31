@@ -10,8 +10,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart' show ShareParams, SharePlus;
 
 import '../app/adaptive.dart';
+import '../app/app_icon.dart';
 import '../app/adaptive_menu.dart';
 import '../app/choice_sheet.dart';
+import '../app/icon_picker.dart';
 import '../app/language_picker.dart';
 import '../app/labels.dart';
 import '../app/numerals.dart';
@@ -120,6 +122,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               onChanged: (value) =>
                   ref.read(settingsProvider.notifier).setTheme(value),
             ),
+            if (supportsSelectableAppIcon) ...[
+              const SizedBox(height: 10),
+              FTileGroup(
+                children: [
+                  FTile(
+                    prefix: ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: Image.asset(
+                        appIconAsset(settings.appIcon),
+                        width: 30,
+                        height: 30,
+                        filterQuality: FilterQuality.medium,
+                      ),
+                    ),
+                    title: Text(l10n.appIcon),
+                    subtitle: Text(appIconLabel(l10n, settings.appIcon)),
+                    suffix: const Icon(FLucideIcons.chevronRight, size: 18),
+                    onPress: _pickAppIcon,
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 10),
             Row(
               children: [
@@ -457,6 +481,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         icon: const Icon(FLucideIcons.info, size: 18),
       );
 
+  Future<void> _pickAppIcon() async {
+    final l10n = AppLocalizations.of(context);
+    final current = ref.read(settingsProvider).appIcon;
+    final picked = await showAppIconPicker(context, value: current);
+    if (picked == null || picked == current || !mounted) return;
+    final changed = await applyAppIcon(picked);
+    if (!mounted) return;
+    if (!changed) {
+      toast(l10n.appIconFailed);
+      return;
+    }
+    ref.read(settingsProvider.notifier).setAppIcon(picked);
+  }
+
   Future<void> _sync() async {
     setState(() => _syncing = true);
     final report = await ref.read(syncServiceProvider).update(force: true);
@@ -532,6 +570,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     setState(() => _dataBusy = true);
     try {
       ref.read(settingsProvider.notifier).update((_) => data.settings);
+      await applyAppIcon(data.settings.appIcon);
       ref.read(bookmarksProvider.notifier).replaceAll(data.bookmarks);
       ref.read(highlightsProvider.notifier).restore(data.highlights);
       final position = data.position;

@@ -1,18 +1,20 @@
 """Regenerate app icons and launch images from Waraq.svg.
 
-The icon is flat and theme-matched: warm Daylight paper, ink, and the gold
-Waraq word, with a dark Evening variant and transparent launch/monochrome art.
-No gradients or filters are used.
+The icon is a flat Waraq badge with no gradients. Sunset is the default icon
+(matching the app's warm identity); Daylight, Evening and Midnight are iOS
+alternate icons that users can choose in Settings. Android keeps the Sunset
+adaptive icon plus the monochrome layer for system-themed icons.
 
 Usage: python3 tool/generate_icons.py
 Requires Google Chrome (headless SVG rendering) and Pillow.
 """
 
+import json
 import os
 import re
 import subprocess
 
-from PIL import Image, ImageOps
+from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TMP = os.path.join(ROOT, '.cache', 'iconwork')
@@ -34,13 +36,19 @@ assert head.endswith('</defs>')
 CENTER_Y = 365.25
 TEXT_TAG = '<g transform="matrix(1, 0, 0, 1, 151, 353)">'
 
-# App palette (matches the site: Daylight paper, ink and gold).
-LIGHT_BG = '#FFFCF0'
-LIGHT_INK = '#100F0F'
-LIGHT_GOLD = '#AD8301'
-DARK_BG = '#282828'
-DARK_INK = '#EBDBB2'
-DARK_GOLD = '#D5A94E'
+# (background, book ink, word gold) for each paper theme.
+THEMES = {
+    'sunset': ('#FBF1C7', '#3C3836', '#9A6B22'),
+    'daylight': ('#FFFCF0', '#100F0F', '#AD8301'),
+    'evening': ('#282828', '#EBDBB2', '#D5A94E'),
+    'midnight': ('#000000', '#CECDC3', '#D0A64A'),
+}
+DEFAULT_ICON = 'sunset'
+ALTERNATE_ICONS = {
+    'daylight': 'AppIconDaylight',
+    'evening': 'AppIconEvening',
+    'midnight': 'AppIconMidnight',
+}
 
 
 def styled_art(ink, gold):
@@ -51,7 +59,8 @@ def styled_art(ink, gold):
     return body
 
 
-def full_icon_svg(bg, ink, gold):
+def full_icon_svg(theme):
+    bg, ink, gold = THEMES[theme]
     art = styled_art(ink, gold)
     return (head + f'<rect x="0" y="0" width="768" height="768" fill="{bg}"/>'
             f'<g transform="translate(0 5)">{art}</g></svg>')
@@ -89,52 +98,87 @@ def save_rgba(im, path, size):
     im.convert('RGBA').resize((size, size), Image.LANCZOS).save(path, 'PNG')
 
 
+def write_appicon_set(folder, filename, rendered):
+    os.makedirs(folder, exist_ok=True)
+    save_opaque(rendered, os.path.join(folder, filename), 1024)
+    contents = {
+        'images': [
+            {
+                'filename': filename,
+                'idiom': 'universal',
+                'platform': 'ios',
+                'size': '1024x1024',
+            }
+        ],
+        'info': {'author': 'xcode', 'version': 1},
+    }
+    with open(os.path.join(folder, 'Contents.json'), 'w') as f:
+        json.dump(contents, f, indent=2)
+        f.write('\n')
+
+
 rendered = {
-    'light': render('light', full_icon_svg(LIGHT_BG, LIGHT_INK, LIGHT_GOLD)),
-    'dark': render('dark', full_icon_svg(DARK_BG, DARK_INK, DARK_GOLD)),
-    'bg': render('bg', plain_svg(LIGHT_BG)),
-    'foreground': render(
-        'foreground', art_layer_svg(LIGHT_INK, LIGHT_GOLD, 0.7245)),
-    'monochrome': render(
-        'monochrome', art_layer_svg('#FFFFFF', '#FFFFFF', 0.7245)),
-    'launch_light': render(
-        'launch_light', art_layer_svg(LIGHT_INK, LIGHT_GOLD, 0.86)),
-    'launch_dark': render(
-        'launch_dark', art_layer_svg(DARK_INK, DARK_GOLD, 0.86)),
+    theme: render(f'icon_{theme}', full_icon_svg(theme))
+    for theme in THEMES
 }
-rendered['tinted'] = ImageOps.grayscale(rendered['light']).convert('RGB')
-rendered['stat'] = render(
-    'stat', art_layer_svg('#FFFFFF', '#FFFFFF', 0.92))
+background = render('bg', plain_svg(THEMES[DEFAULT_ICON][0]))
+launch_light = render(
+    'launch_light',
+    art_layer_svg(THEMES['daylight'][1], THEMES['daylight'][2], 0.86),
+)
+launch_dark = render(
+    'launch_dark',
+    art_layer_svg(THEMES['midnight'][1], THEMES['midnight'][2], 0.86),
+)
 
-appicon = os.path.join(ROOT, 'ios/Runner/Assets.xcassets/AppIcon.appiconset')
-save_opaque(rendered['light'], os.path.join(appicon, 'AppIcon.png'), 1024)
-save_opaque(rendered['dark'], os.path.join(appicon, 'AppIcon-dark.png'), 1024)
-save_opaque(rendered['tinted'], os.path.join(appicon, 'AppIcon-tinted.png'), 1024)
+# iOS: AppIcon is Sunset; the other three paper themes are user-selectable.
+assets = os.path.join(ROOT, 'ios/Runner/Assets.xcassets')
+appicon = os.path.join(assets, 'AppIcon.appiconset')
+write_appicon_set(appicon, 'AppIcon.png', rendered[DEFAULT_ICON])
+for stale in ('AppIcon-dark.png', 'AppIcon-tinted.png'):
+    stale_path = os.path.join(appicon, stale)
+    if os.path.exists(stale_path):
+        os.remove(stale_path)
+for theme, set_name in ALTERNATE_ICONS.items():
+    folder = os.path.join(assets, f'{set_name}.appiconset')
+    write_appicon_set(folder, f'{set_name}.png', rendered[theme])
 
-launch = os.path.join(ROOT, 'ios/Runner/Assets.xcassets/LaunchImage.imageset')
+launch = os.path.join(assets, 'LaunchImage.imageset')
 for suffix, size in [('', 168), ('@2x', 336), ('@3x', 504)]:
-    save_rgba(rendered['launch_light'], os.path.join(launch, f'LaunchImage{suffix}.png'), size)
-    save_rgba(rendered['launch_dark'], os.path.join(launch, f'LaunchImage-dark{suffix}.png'), size)
+    save_rgba(launch_light, os.path.join(launch, f'LaunchImage{suffix}.png'), size)
+    save_rgba(launch_dark, os.path.join(launch, f'LaunchImage-dark{suffix}.png'), size)
 
+# Android: Sunset default adaptive + legacy icons, white monochrome/stat art.
 res = os.path.join(ROOT, 'android/app/src/main/res')
 density = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192}
 fg_height = {'mdpi': 108, 'hdpi': 162, 'xhdpi': 216, 'xxhdpi': 324, 'xxxhdpi': 432}
 bg_size = {'mdpi': 108, 'hdpi': 162, 'xhdpi': 216, 'xxhdpi': 324, 'xxxhdpi': 432}
+foreground = render(
+    'foreground',
+    art_layer_svg(THEMES[DEFAULT_ICON][1], THEMES[DEFAULT_ICON][2], 0.7245),
+)
+monochrome = render(
+    'monochrome', art_layer_svg('#FFFFFF', '#FFFFFF', 0.7245))
 for d, s in density.items():
     p = os.path.join(res, 'mipmap-' + d)
-    save_opaque(rendered['light'], os.path.join(p, 'ic_launcher.png'), s)
-    save_rgba(rendered['foreground'], os.path.join(p, 'ic_launcher_foreground.png'), fg_height[d])
-    save_rgba(rendered['monochrome'], os.path.join(p, 'ic_launcher_monochrome.png'), fg_height[d])
-    save_opaque(rendered['bg'], os.path.join(p, 'ic_launcher_background.png'), bg_size[d])
+    save_opaque(rendered[DEFAULT_ICON], os.path.join(p, 'ic_launcher.png'), s)
+    save_rgba(foreground, os.path.join(p, 'ic_launcher_foreground.png'), fg_height[d])
+    save_rgba(monochrome, os.path.join(p, 'ic_launcher_monochrome.png'), fg_height[d])
+    save_opaque(background, os.path.join(p, 'ic_launcher_background.png'), bg_size[d])
 
 images = os.path.join(ROOT, 'assets/images')
 os.makedirs(images, exist_ok=True)
-save_opaque(rendered['light'], os.path.join(images, 'cover.png'), 1024)
+save_opaque(rendered[DEFAULT_ICON], os.path.join(images, 'cover.png'), 1024)
+previews = os.path.join(images, 'app_icons')
+os.makedirs(previews, exist_ok=True)
+for theme, image in rendered.items():
+    save_opaque(image, os.path.join(previews, f'{theme}.png'), 128)
 
+stat = render('stat', art_layer_svg('#FFFFFF', '#FFFFFF', 0.92))
 stat_sizes = {'mdpi': 24, 'hdpi': 36, 'xhdpi': 48, 'xxhdpi': 72, 'xxxhdpi': 96}
 for d, size in stat_sizes.items():
     folder = os.path.join(res, 'drawable-' + d)
     os.makedirs(folder, exist_ok=True)
-    save_rgba(rendered['stat'], os.path.join(folder, 'ic_stat_waraq.png'), size)
+    save_rgba(stat, os.path.join(folder, 'ic_stat_waraq.png'), size)
 
 print('icons regenerated')

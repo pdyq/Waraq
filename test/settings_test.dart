@@ -14,6 +14,7 @@ void main() {
       expect(settings.showTransliteration, isTrue);
       expect(settings.alwaysShowPageNumber, isFalse);
       expect(settings.theme, PaperTheme.paper);
+      expect(settings.appIcon, AppIconChoice.sunset);
       expect(settings.gestureHintsSeen, isFalse);
       expect(settings.tajweedColors, isTrue);
       expect(settings.tajweedMushaf, isTrue);
@@ -36,6 +37,7 @@ void main() {
       const original = WaraqSettings(
         alwaysShowPageNumber: true,
         theme: PaperTheme.night,
+        appIcon: AppIconChoice.midnight,
         translationEdition: 20,
         tafsirEditionByLanguage: {'ar': 91, 'en': 168, 'ur': 160},
         wordByWordEdition: 60,
@@ -60,6 +62,7 @@ void main() {
       final decoded = WaraqSettings.decode(original.encode());
       expect(decoded.alwaysShowPageNumber, isTrue);
       expect(decoded.theme, PaperTheme.night);
+      expect(decoded.appIcon, AppIconChoice.midnight);
       expect(decoded.translationEdition, 20);
       expect(decoded.tafsirEditionByLanguage['ur'], 160);
       expect(decoded.showTransliteration, isFalse);
@@ -92,6 +95,10 @@ void main() {
       expect(
         WaraqSettings.decode('{"theme":"nonsense"}').theme,
         PaperTheme.paper,
+      );
+      expect(
+        WaraqSettings.decode('{"appIcon":"nonsense"}').appIcon,
+        AppIconChoice.sunset,
       );
     });
 
