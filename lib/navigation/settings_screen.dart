@@ -67,16 +67,46 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ),
         );
 
+    Widget icon(IconData data) =>
+        Icon(data, size: 18, color: theme.colors.mutedForeground);
+
     FTile switchTile({
+      required IconData iconData,
       required String title,
       String? subtitle,
       required bool value,
       required ValueChanged<bool> onChanged,
     }) =>
         FTile(
+          prefix: icon(iconData),
           title: Text(title),
           subtitle: subtitle == null ? null : Text(subtitle),
           suffix: FSwitch(value: value, onChange: onChanged),
+        );
+
+    Widget subOption({
+      required IconData iconData,
+      required String title,
+      required bool value,
+      required ValueChanged<bool> onChanged,
+    }) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              Icon(iconData, size: 17, color: theme.colors.mutedForeground),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: theme.typography.body.sm.copyWith(
+                    color: theme.colors.foreground,
+                  ),
+                ),
+              ),
+              FSwitch(value: value, onChange: onChanged),
+            ],
+          ),
         );
 
     return AdaptiveScaffold(
@@ -91,10 +121,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ref.read(settingsProvider.notifier).setTheme(value),
             ),
             const SizedBox(height: 10),
-            const LanguagePickerTile(),
+            Row(
+              children: [
+                icon(FLucideIcons.languages),
+                const SizedBox(width: 10),
+                const Expanded(child: LanguagePickerTile()),
+              ],
+            ),
             const SizedBox(height: 10),
             Row(
               children: [
+                icon(FLucideIcons.hash),
+                const SizedBox(width: 10),
                 for (final style in NumeralStyle.values) ...[
                   Expanded(
                     child: FButton(
@@ -123,6 +161,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               divider: FItemDivider.indented,
               children: [
                 switchTile(
+                  iconData: FLucideIcons.hash,
                   title: l10n.alwaysShowPageNumber,
                   value: settings.alwaysShowPageNumber,
                   onChanged: (v) => ref
@@ -130,30 +169,61 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       .setAlwaysShowPageNumber(v),
                 ),
                 switchTile(
+                  iconData: FLucideIcons.palette,
                   title: l10n.tajweed,
                   subtitle: l10n.tajweedHint,
                   value: settings.tajweedColors,
                   onChanged: (v) =>
                       ref.read(settingsProvider.notifier).setTajweedColors(v),
                 ),
-                if (settings.tajweedColors) ...[
-                  switchTile(
-                    title: l10n.tajweedMushaf,
-                    value: settings.tajweedMushaf,
-                    onChanged: (v) => ref
-                        .read(settingsProvider.notifier)
-                        .setTajweedMushaf(v),
+              ],
+            ),
+            if (settings.tajweedColors)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(28, 8, 4, 2),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: theme.colors.muted.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: theme.colors.border.withValues(alpha: 0.6),
+                    ),
                   ),
-                  switchTile(
-                    title: l10n.tajweedAyahView,
-                    value: settings.tajweedAyahView,
-                    onChanged: (v) => ref
-                        .read(settingsProvider.notifier)
-                        .setTajweedAyahView(v),
+                  child: Column(
+                    children: [
+                      subOption(
+                        iconData: FLucideIcons.bookOpen,
+                        title: l10n.tajweedMushaf,
+                        value: settings.tajweedMushaf,
+                        onChanged: (v) => ref
+                            .read(settingsProvider.notifier)
+                            .setTajweedMushaf(v),
+                      ),
+                      Divider(
+                        height: 1,
+                        indent: 14,
+                        endIndent: 14,
+                        color: theme.colors.border.withValues(alpha: 0.5),
+                      ),
+                      subOption(
+                        iconData: FLucideIcons.quote,
+                        title: l10n.tajweedAyahView,
+                        value: settings.tajweedAyahView,
+                        onChanged: (v) => ref
+                            .read(settingsProvider.notifier)
+                            .setTajweedAyahView(v),
+                      ),
+                    ],
                   ),
-                ],
+                ),
+              ),
+            const SizedBox(height: 10),
+            FTileGroup(
+              divider: FItemDivider.indented,
+              children: [
                 if (!isArabicUi(context))
                   switchTile(
+                    iconData: FLucideIcons.languages,
                     title: l10n.transliteration,
                     value: settings.showTransliteration,
                     onChanged: (v) => ref
@@ -161,6 +231,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         .setShowTransliteration(v),
                   ),
                 switchTile(
+                  iconData: FLucideIcons.stretchHorizontal,
                   title: l10n.allowStretching,
                   subtitle: l10n.allowStretchingHint,
                   value: settings.allowStretching,
@@ -169,6 +240,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       .setAllowStretching(v),
                 ),
                 switchTile(
+                  iconData: FLucideIcons.sun,
                   title: l10n.keepScreenOn,
                   subtitle: l10n.keepScreenOnHint,
                   value: settings.keepScreenOn,
@@ -177,6 +249,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       .setKeepScreenOn(v),
                 ),
                 switchTile(
+                  iconData: FLucideIcons.bookOpen,
                   title: l10n.fancyPageTurn,
                   subtitle: l10n.fancyPageTurnHint,
                   value: settings.fancyPageTurn,
@@ -185,12 +258,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       .setFancyPageTurn(v),
                 ),
                 FTile(
+                  prefix: icon(FLucideIcons.palette),
                   title: Text(l10n.colourGuide),
                   subtitle: Text(l10n.colourGuideSubtitle),
                   suffix: const Icon(FLucideIcons.chevronRight, size: 18),
                   onPress: () => context.push('/guide'),
                 ),
                 FTile(
+                  prefix: icon(FLucideIcons.hand),
                   title: Text(l10n.showGestureHints),
                   subtitle: Text(l10n.gestureGuideSubtitle),
                   onPress: () => context.push('/gesture-guide'),
@@ -203,6 +278,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               builder: (context) {
                 final tiles = <Widget>[
                   _EditionTile(
+                    icon: FLucideIcons.bookOpen,
                     kind: 'translation',
                     title: l10n.translation,
                     value: settings.translationEdition,
@@ -213,6 +289,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   const _SecondTranslationTile(),
                   if (kExperimentalUiLocales.isNotEmpty)
                     switchTile(
+                      iconData: FLucideIcons.languages,
                       title: l10n.experimentalUiTranslation,
                       subtitle: l10n.experimentalUiTranslationHint,
                       value: settings.experimentalUiTranslation,
@@ -221,6 +298,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           .setExperimentalUiTranslation(v),
                     ),
                   _EditionTile(
+                    icon: FLucideIcons.bookOpenText,
                     kind: 'tafsir',
                     title: l10n.tafsir,
                     value: settings.tafsirEditionFor(settings.uiLanguage),
@@ -263,19 +341,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             FTileGroup(
               children: [
                 FTile(
+                  prefix: icon(FLucideIcons.clock),
                   title: Text(l10n.autoSync),
                   subtitle: Text(l10n.autoSyncHint),
                 ),
               ],
             ),
             const SizedBox(height: 10),
-            AdaptiveMenuField<AutoSyncInterval>(
-              value: settings.autoSyncInterval,
-              items: AutoSyncInterval.values,
-              labelOf: (value) => _syncIntervalLabel(l10n, value),
-              onChanged: (value) => ref
-                  .read(settingsProvider.notifier)
-                  .setAutoSyncInterval(value),
+            Row(
+              children: [
+                icon(FLucideIcons.refreshCw),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AdaptiveMenuField<AutoSyncInterval>(
+                    value: settings.autoSyncInterval,
+                    items: AutoSyncInterval.values,
+                    labelOf: (value) => _syncIntervalLabel(l10n, value),
+                    onChanged: (value) => ref
+                        .read(settingsProvider.notifier)
+                        .setAutoSyncInterval(value),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 10),
             FButton(
@@ -298,6 +385,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             FTileGroup(
               children: [
                 FTile(
+                  prefix: icon(FLucideIcons.download),
                   title: Text(l10n.downloads),
                   subtitle: Text(l10n.downloadsHint),
                   suffix: const Icon(FLucideIcons.chevronRight, size: 18),
@@ -311,6 +399,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               divider: FItemDivider.indented,
               children: [
                 FTile(
+                  prefix: icon(FLucideIcons.upload),
                   title: Text(l10n.exportData),
                   subtitle: Text(l10n.exportDataHint),
                   enabled: !_dataBusy,
@@ -318,6 +407,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onPress: _exportData,
                 ),
                 FTile(
+                  prefix: icon(FLucideIcons.download),
                   title: Text(l10n.importData),
                   subtitle: Text(l10n.importDataHint),
                   enabled: !_dataBusy,
@@ -330,6 +420,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           FTileGroup(
             children: [
               FTile(
+                prefix: icon(FLucideIcons.info),
                 title: Text(l10n.about),
                 subtitle: Text(l10n.sources),
                 suffix: const Icon(FLucideIcons.chevronRight, size: 18),
@@ -476,12 +567,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
 class _EditionTile extends ConsumerWidget {
   const _EditionTile({
+    required this.icon,
     required this.kind,
     required this.title,
     required this.value,
     required this.onChanged,
   });
 
+  final IconData icon;
   final String kind;
   final String title;
   final int value;
@@ -530,6 +623,11 @@ class _EditionTile extends ConsumerWidget {
             if (picked != null) onChanged(picked.id);
           };
     return FTile(
+      prefix: Icon(
+        icon,
+        size: 18,
+        color: FTheme.of(context).colors.mutedForeground,
+      ),
       title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle),
       suffix: editions.isLoading
@@ -583,6 +681,11 @@ class _ReciterTile extends ConsumerWidget {
             if (picked != null) onChanged(picked.id);
           };
     return FTile(
+      prefix: Icon(
+        FLucideIcons.mic,
+        size: 18,
+        color: FTheme.of(context).colors.mutedForeground,
+      ),
       title: Text(l10n.reciter),
       subtitle: subtitle == null ? null : Text(subtitle),
       suffix: reciters.isLoading
@@ -613,6 +716,11 @@ class _SecondTranslationTile extends ConsumerWidget {
                 ? l10n.none
                 : '${current.name} · ${languageLabel(current.language)}';
     return FTile(
+      prefix: Icon(
+        FLucideIcons.arrowLeftRight,
+        size: 18,
+        color: FTheme.of(context).colors.mutedForeground,
+      ),
       title: Text(l10n.secondTranslation),
       subtitle: subtitle == null ? null : Text(subtitle),
       suffix: const Icon(FLucideIcons.chevronRight, size: 18),

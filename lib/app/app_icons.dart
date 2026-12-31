@@ -1,79 +1,78 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
+import 'package:forui/forui.dart';
 
-/// Icons shared across the app.
-///
-/// Waraq uses Material's rounded family everywhere. The glyphs have the heavier
-/// weight and soft terminals of the modern system symbol sets (iOS 26+), rather
-/// than the thin legacy Cupertino line icons that read as iOS 12.
+/// Icons shared across the app. Everything uses Forui's bundled Lucide set so
+/// navigation, settings, sheets and empty states have one consistent stroke
+/// weight and language.
 abstract final class AppIcons {
-  static const IconData chevronForward = Icons.chevron_right_rounded;
-  static const IconData chevronDown = Icons.expand_more_rounded;
-  static const IconData chevronUp = Icons.expand_less_rounded;
-  static const IconData check = Icons.check_rounded;
-  static const IconData close = Icons.close_rounded;
-  static const IconData clear = Icons.clear_rounded;
-  static const IconData search = Icons.search_rounded;
-  static const IconData grid = Icons.grid_view_rounded;
-  static const IconData settings = Icons.tune_rounded;
-  static const IconData refresh = Icons.refresh_rounded;
-  static const IconData info = Icons.info_outline_rounded;
-  static const IconData numbers = Icons.tag_rounded;
-  static const IconData book = Icons.menu_book_rounded;
-  static const IconData article = Icons.article_rounded;
-  static const IconData voice = Icons.record_voice_over_rounded;
-  static const IconData storage = Icons.storage_rounded;
-  static const IconData translate = Icons.translate_rounded;
-  static const IconData palette = Icons.palette_outlined;
+  static const IconData chevronForward = FLucideIcons.chevronRight;
+  static const IconData chevronDown = FLucideIcons.chevronDown;
+  static const IconData chevronUp = FLucideIcons.chevronUp;
+  static const IconData check = FLucideIcons.check;
+  static const IconData close = FLucideIcons.x;
+  static const IconData clear = FLucideIcons.x;
+  static const IconData search = FLucideIcons.search;
+  static const IconData grid = FLucideIcons.layoutGrid;
+  static const IconData settings = FLucideIcons.slidersHorizontal;
+  static const IconData refresh = FLucideIcons.refreshCw;
+  static const IconData info = FLucideIcons.info;
+  static const IconData numbers = FLucideIcons.hash;
+  static const IconData book = FLucideIcons.bookOpen;
+  static const IconData article = FLucideIcons.bookOpenText;
+  static const IconData voice = FLucideIcons.mic;
+  static const IconData storage = FLucideIcons.database;
+  static const IconData translate = FLucideIcons.languages;
+  static const IconData palette = FLucideIcons.palette;
 
-  static const IconData plusCircle = Icons.add_circle_outline_rounded;
-  static const IconData minusCircle = Icons.remove_circle_outline_rounded;
+  static const IconData plusCircle = FLucideIcons.circlePlus;
+  static const IconData minusCircle = FLucideIcons.circleMinus;
 
-  static const IconData play = Icons.play_arrow_rounded;
-  static const IconData pause = Icons.pause_rounded;
-  static const IconData playCircle = Icons.play_circle_rounded;
-  static const IconData pauseCircle = Icons.pause_circle_rounded;
-  static const IconData playCircleOutline = Icons.play_circle_outline_rounded;
-  static const IconData skipPrevious = Icons.skip_previous_rounded;
-  static const IconData skipNext = Icons.skip_next_rounded;
-  static const IconData equalizer = Icons.graphic_eq_rounded;
-  static const IconData follow = Icons.my_location_rounded;
+  static const IconData play = FLucideIcons.play;
+  static const IconData pause = FLucideIcons.pause;
+  static const IconData playCircle = FLucideIcons.circlePlay;
+  static const IconData pauseCircle = FLucideIcons.circlePause;
+  static const IconData playCircleOutline = FLucideIcons.circlePlay;
+  static const IconData skipPrevious = FLucideIcons.skipBack;
+  static const IconData skipNext = FLucideIcons.skipForward;
+  static const IconData equalizer = FLucideIcons.audioLines;
+  static const IconData follow = FLucideIcons.crosshair;
 
-  static const IconData download = Icons.download_rounded;
-  static const IconData downloading = Icons.downloading_rounded;
-  static const IconData delete = Icons.delete_outline_rounded;
-  static const IconData checkCircle = Icons.check_circle_outline_rounded;
+  static const IconData download = FLucideIcons.download;
+  static const IconData downloading = FLucideIcons.download;
+  static const IconData delete = FLucideIcons.trash2;
+  static const IconData checkCircle = FLucideIcons.circleCheck;
 
-  static const IconData radioOn = Icons.radio_button_checked;
-  static const IconData radioOff = Icons.radio_button_unchecked;
+  static const IconData radioOn = FLucideIcons.circleDot;
+  static const IconData radioOff = FLucideIcons.circle;
 
-  static const IconData tap = Icons.touch_app_rounded;
-  static const IconData hold = Icons.back_hand_rounded;
-  static const IconData words = Icons.grid_view_rounded;
-  static const IconData cloudOff = Icons.cloud_off_rounded;
+  static const IconData tap = FLucideIcons.hand;
+  static const IconData hold = FLucideIcons.hand;
+  static const IconData words = FLucideIcons.layoutGrid;
+  static const IconData cloudOff = FLucideIcons.cloudOff;
 
-  static const IconData copy = Icons.copy_rounded;
-  static const IconData bookmark = Icons.bookmark_border_rounded;
-  static const IconData bookmarkFilled = Icons.bookmark_rounded;
-  static const IconData tajweed = Icons.color_lens_rounded;
-  static const IconData mushaf = Icons.menu_book_rounded;
-  static const IconData ayahView = Icons.format_quote_rounded;
-  static const IconData stretch = Icons.aspect_ratio_rounded;
-  static const IconData schedule = Icons.schedule_rounded;
-  static const IconData share = Icons.share_rounded;
-  static const IconData history = Icons.history_rounded;
-  static const IconData notes = Icons.sticky_note_2_outlined;
-  static const IconData feedback = Icons.feedback_outlined;
-  static const IconData link = Icons.open_in_new_rounded;
-  static const IconData highlight = Icons.border_color_rounded;
-  static const IconData arrowBack = Icons.arrow_back_rounded;
-  static const IconData arrowForward = Icons.arrow_forward_rounded;
-  static const IconData visibility = Icons.visibility_outlined;
-  static const IconData visibilityOff = Icons.visibility_off_outlined;
-  static const IconData repeat = Icons.repeat_rounded;
-  static const IconData repeatOne = Icons.repeat_one_rounded;
-  static const IconData speed = Icons.speed_rounded;
-  static const IconData keepScreenOn = Icons.brightness_high_rounded;
-  static const IconData fancyPageTurn = Icons.auto_stories_rounded;
-  static const IconData compare = Icons.compare_arrows_rounded;
-  static const IconData gesture = Icons.gesture_rounded;
+  static const IconData copy = FLucideIcons.copy;
+  static const IconData bookmark = FLucideIcons.bookmark;
+  static const IconData bookmarkFilled = FLucideIcons.bookmark;
+  static const IconData tajweed = FLucideIcons.palette;
+  static const IconData mushaf = FLucideIcons.bookOpen;
+  static const IconData ayahView = FLucideIcons.quote;
+  static const IconData stretch = FLucideIcons.stretchHorizontal;
+  static const IconData schedule = FLucideIcons.clock;
+  static const IconData share = FLucideIcons.share;
+  static const IconData history = FLucideIcons.history;
+  static const IconData notes = FLucideIcons.notebookPen;
+  static const IconData feedback = FLucideIcons.messageCircle;
+  static const IconData link = FLucideIcons.externalLink;
+  static const IconData highlight = FLucideIcons.highlighter;
+  static const IconData arrowBack = FLucideIcons.arrowLeft;
+  static const IconData arrowForward = FLucideIcons.arrowRight;
+  static const IconData visibility = FLucideIcons.eye;
+  static const IconData visibilityOff = FLucideIcons.eyeOff;
+  static const IconData repeat = FLucideIcons.repeat;
+  static const IconData repeatOne = FLucideIcons.repeat1;
+  static const IconData speed = FLucideIcons.gauge;
+  static const IconData keepScreenOn = FLucideIcons.sun;
+  static const IconData fancyPageTurn = FLucideIcons.bookOpen;
+  static const IconData compare = FLucideIcons.arrowLeftRight;
+  static const IconData gesture = FLucideIcons.hand;
 }
