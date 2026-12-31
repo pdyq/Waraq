@@ -27,9 +27,10 @@ inside the ayah sheet for word-by-word. Landscape phones and tablets read as a t
 - Export and import your settings, bookmarks, highlights and reading position as a portable JSON file
 - General settings: adaptable 2×2/1×4 theme picker, language picker, Western/Eastern numerals, and Arabic-only surah names with no romanization in Arabic mode
 - UI in English, Arabic and Traditional Chinese (中文, `zh-Hant`); unreviewed AI-drafted interface locales can be gated behind the Experimental UI Translation setting
+- Forui-based interface components and theming across all four reading themes
 - Daylight/Sunset/Evening/Midnight themes, system accent color on Android
 
-## Download (0.3.3 beta)
+## Download (0.4.0 beta)
 
 Beta builds are published on GitHub Releases:
 

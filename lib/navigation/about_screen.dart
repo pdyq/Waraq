@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app/adaptive.dart';
-import '../app/app_icons.dart';
 import '../app/app_info.dart';
 import '../app/providers.dart';
 import '../l10n/app_localizations.dart';
@@ -50,15 +50,20 @@ class AboutScreen extends ConsumerWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              FilledButton.tonalIcon(
-                onPressed: () => _open(context, kWaraqIssuesUrl),
-                icon: const Icon(AppIcons.feedback, size: 18),
-                label: Text(l10n.sendFeedback),
+              FButton(
+                size: FButtonSizeVariant.sm,
+                mainAxisSize: MainAxisSize.min,
+                prefix: const Icon(FLucideIcons.messageCircle, size: 16),
+                onPress: () => _open(context, kWaraqIssuesUrl),
+                child: Text(l10n.sendFeedback),
               ),
-              OutlinedButton.icon(
-                onPressed: () => _open(context, kWaraqRepoUrl),
-                icon: const Icon(AppIcons.link, size: 17),
-                label: Text(l10n.aboutSource),
+              FButton(
+                variant: FButtonVariant.outline,
+                size: FButtonSizeVariant.sm,
+                mainAxisSize: MainAxisSize.min,
+                prefix: const Icon(FLucideIcons.code, size: 16),
+                onPress: () => _open(context, kWaraqRepoUrl),
+                child: Text(l10n.aboutSource),
               ),
             ],
           ),

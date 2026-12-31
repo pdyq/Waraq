@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 
 import '../app/adaptive.dart';
 import '../app/app_icons.dart';
@@ -33,33 +34,41 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     return AdaptiveScaffold(
       title: l10n.downloads,
       body: Column(
         children: [
-          TabBar(
-            controller: _tabs,
-            labelColor: scheme.onSurface,
-            unselectedLabelColor: scheme.onSurfaceVariant,
-            labelStyle: const TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 14.5,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: ListenableBuilder(
+              listenable: _tabs,
+              builder: (context, _) => Row(
+                children: [
+                  for (var i = 0; i < 3; i++) ...[
+                    Expanded(
+                      child: FButton(
+                        variant: _tabs.index == i
+                            ? FButtonVariant.primary
+                            : FButtonVariant.outline,
+                        size: FButtonSizeVariant.sm,
+                        onPress: () => _tabs.animateTo(i),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            [
+                              l10n.translation,
+                              l10n.tafsir,
+                              l10n.recitation,
+                            ][i],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (i < 2) const SizedBox(width: 6),
+                  ],
+                ],
+              ),
             ),
-            unselectedLabelStyle: const TextStyle(
-              fontWeight: FontWeight.w500,
-              fontSize: 14.5,
-            ),
-            indicatorColor: scheme.primary,
-            indicatorWeight: 2.5,
-            indicatorSize: TabBarIndicatorSize.label,
-            dividerColor: Colors.transparent,
-            tabs: [
-              Tab(text: l10n.translation),
-              Tab(text: l10n.tafsir),
-              Tab(text: l10n.recitation),
-            ],
           ),
           Expanded(
             child: TabBarView(
@@ -200,16 +209,16 @@ class _ContentDownloadTabState extends ConsumerState<_ContentDownloadTab>
                     ),
                   ),
                 ),
-                FilledButton.icon(
-                  onPressed: _downloadingAll ? null : _downloadAll,
-                  icon: _downloadingAll
-                      ? const SizedBox(
-                          width: 15,
-                          height: 15,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                FButton(
+                  size: FButtonSizeVariant.sm,
+                  mainAxisSize: MainAxisSize.min,
+                  onPress: _downloadingAll ? null : _downloadAll,
+                  prefix: _downloadingAll
+                      ? const FCircularProgress(
+                          size: FCircularProgressSizeVariant.sm,
                         )
-                      : const Icon(AppIcons.download, size: 18),
-                  label: Text(l10n.downloadAllContent),
+                      : const Icon(FLucideIcons.download, size: 16),
+                  child: Text(l10n.downloadAllContent),
                 ),
               ],
             ],
@@ -554,18 +563,18 @@ class _RecitationDownloadTabState extends ConsumerState<_RecitationDownloadTab>
                     ),
                   ),
                 ),
-                FilledButton.icon(
-                  onPressed: _downloadingAll
+                FButton(
+                  size: FButtonSizeVariant.sm,
+                  mainAxisSize: MainAxisSize.min,
+                  onPress: _downloadingAll
                       ? null
                       : () => _downloadAll(reciter),
-                  icon: _downloadingAll
-                      ? const SizedBox(
-                          width: 15,
-                          height: 15,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                  prefix: _downloadingAll
+                      ? const FCircularProgress(
+                          size: FCircularProgressSizeVariant.sm,
                         )
-                      : const Icon(AppIcons.download, size: 18),
-                  label: Text(l10n.downloadAllContent),
+                      : const Icon(FLucideIcons.download, size: 16),
+                  child: Text(l10n.downloadAllContent),
                 ),
               ],
             ],

@@ -62,7 +62,7 @@ MushafPalette paletteFor(PaperTheme theme) {
 /// mushaf, but the surfaces carry the paper's tint.
 const Color kAndroidAccentFallback = Color(0xFF4285F4);
 
-ColorScheme _paperScheme(
+ColorScheme waraqColorScheme(
   PaperTheme? paper,
   Brightness brightness, {
   Color? accent,
@@ -167,7 +167,7 @@ ThemeData buildWaraqTheme({
   bool arabicUi = false,
   Color? accent,
 }) {
-  final scheme = _paperScheme(paper, brightness, accent: accent);
+  final scheme = waraqColorScheme(paper, brightness, accent: accent);
   final canvas = paperCanvas(paper, brightness);
   final baseFont = arabicUi
       ? 'Amiri'

@@ -1,26 +1,22 @@
 import 'dart:io';
 
-import 'package:flutter/cupertino.dart'
-    show CupertinoActivityIndicator, CupertinoListTile;
 import 'package:file_selector/file_selector.dart'
     show XFile, XTypeGroup, openFile;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart' show ShareParams, SharePlus;
 
 import '../app/adaptive.dart';
 import '../app/adaptive_menu.dart';
-import '../app/app_icons.dart';
 import '../app/choice_sheet.dart';
-import '../app/theme_glyph.dart';
-import '../app/theme_grid.dart';
-import '../app/glass.dart';
 import '../app/language_picker.dart';
 import '../app/labels.dart';
 import '../app/numerals.dart';
 import '../app/providers.dart';
+import '../app/theme_selector.dart';
 import '../content/edition_picker.dart';
 import '../content/models.dart';
 import '../content/sync_service.dart';
@@ -46,20 +42,351 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final settings = ref.watch(settingsProvider);
+    final theme = FTheme.of(context);
     final reachable = ref.watch(contentReachableProvider);
     ref.listen(downloadsProvider, (_, __) => ref.invalidate(storageUsageProvider));
     ref.listen(highlightsProvider, (_, __) => ref.invalidate(storageUsageProvider));
 
+    Widget section(String? title, List<Widget> children) => Padding(
+          padding: const EdgeInsets.only(bottom: 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (title != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+                  child: Text(
+                    title,
+                    style: theme.typography.display.xs.copyWith(
+                      color: theme.colors.mutedForeground,
+                    ),
+                  ),
+                ),
+              ...children,
+            ],
+          ),
+        );
+
+    FTile switchTile({
+      required String title,
+      String? subtitle,
+      required bool value,
+      required ValueChanged<bool> onChanged,
+    }) =>
+        FTile(
+          title: Text(title),
+          subtitle: subtitle == null ? null : Text(subtitle),
+          suffix: FSwitch(value: value, onChange: onChanged),
+        );
+
     return AdaptiveScaffold(
       title: l10n.settings,
-      body: useCupertino
-          ? _cupertinoBody(context, l10n, settings, reachable)
-          : _materialBody(context, l10n, settings, reachable),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+        children: [
+          section(null, [
+            WaraqThemePicker(
+              value: settings.theme,
+              onChanged: (value) =>
+                  ref.read(settingsProvider.notifier).setTheme(value),
+            ),
+            const SizedBox(height: 10),
+            const LanguagePickerTile(),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                for (final style in NumeralStyle.values) ...[
+                  Expanded(
+                    child: FButton(
+                      variant: style == settings.numeralStyle
+                          ? FButtonVariant.primary
+                          : FButtonVariant.outline,
+                      size: FButtonSizeVariant.sm,
+                      onPress: () => ref
+                          .read(settingsProvider.notifier)
+                          .setNumeralStyle(style),
+                      child: Text(
+                        style == NumeralStyle.western
+                            ? l10n.westernNumerals
+                            : l10n.easternNumerals,
+                      ),
+                    ),
+                  ),
+                  if (style != NumeralStyle.values.last)
+                    const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ]),
+          section(l10n.reading, [
+            FTileGroup(
+              divider: FItemDivider.indented,
+              children: [
+                switchTile(
+                  title: l10n.alwaysShowPageNumber,
+                  value: settings.alwaysShowPageNumber,
+                  onChanged: (v) => ref
+                      .read(settingsProvider.notifier)
+                      .setAlwaysShowPageNumber(v),
+                ),
+                switchTile(
+                  title: l10n.tajweed,
+                  subtitle: l10n.tajweedHint,
+                  value: settings.tajweedColors,
+                  onChanged: (v) =>
+                      ref.read(settingsProvider.notifier).setTajweedColors(v),
+                ),
+                if (settings.tajweedColors) ...[
+                  switchTile(
+                    title: l10n.tajweedMushaf,
+                    value: settings.tajweedMushaf,
+                    onChanged: (v) => ref
+                        .read(settingsProvider.notifier)
+                        .setTajweedMushaf(v),
+                  ),
+                  switchTile(
+                    title: l10n.tajweedAyahView,
+                    value: settings.tajweedAyahView,
+                    onChanged: (v) => ref
+                        .read(settingsProvider.notifier)
+                        .setTajweedAyahView(v),
+                  ),
+                ],
+                if (!isArabicUi(context))
+                  switchTile(
+                    title: l10n.transliteration,
+                    value: settings.showTransliteration,
+                    onChanged: (v) => ref
+                        .read(settingsProvider.notifier)
+                        .setShowTransliteration(v),
+                  ),
+                switchTile(
+                  title: l10n.allowStretching,
+                  subtitle: l10n.allowStretchingHint,
+                  value: settings.allowStretching,
+                  onChanged: (v) => ref
+                      .read(settingsProvider.notifier)
+                      .setAllowStretching(v),
+                ),
+                switchTile(
+                  title: l10n.keepScreenOn,
+                  subtitle: l10n.keepScreenOnHint,
+                  value: settings.keepScreenOn,
+                  onChanged: (v) => ref
+                      .read(settingsProvider.notifier)
+                      .setKeepScreenOn(v),
+                ),
+                switchTile(
+                  title: l10n.fancyPageTurn,
+                  subtitle: l10n.fancyPageTurnHint,
+                  value: settings.fancyPageTurn,
+                  onChanged: (v) => ref
+                      .read(settingsProvider.notifier)
+                      .setFancyPageTurn(v),
+                ),
+                FTile(
+                  title: Text(l10n.colourGuide),
+                  subtitle: Text(l10n.colourGuideSubtitle),
+                  suffix: const Icon(FLucideIcons.chevronRight, size: 18),
+                  onPress: () => context.push('/guide'),
+                ),
+                FTile(
+                  title: Text(l10n.showGestureHints),
+                  suffix: const Icon(FLucideIcons.chevronRight, size: 18),
+                  onPress: () => context.push('/gesture-guide'),
+                ),
+              ],
+            ),
+          ]),
+          section(l10n.translation, [
+            Builder(
+              builder: (context) {
+                final tiles = <Widget>[
+                  _EditionTile(
+                    kind: 'translation',
+                    title: l10n.translation,
+                    value: settings.translationEdition,
+                    onChanged: (id) => ref
+                        .read(settingsProvider.notifier)
+                        .setTranslationEdition(id),
+                  ),
+                  const _SecondTranslationTile(),
+                  if (kExperimentalUiLocales.isNotEmpty)
+                    switchTile(
+                      title: l10n.experimentalUiTranslation,
+                      subtitle: l10n.experimentalUiTranslationHint,
+                      value: settings.experimentalUiTranslation,
+                      onChanged: (v) => ref
+                          .read(settingsProvider.notifier)
+                          .setExperimentalUiTranslation(v),
+                    ),
+                  _EditionTile(
+                    kind: 'tafsir',
+                    title: l10n.tafsir,
+                    value: settings.tafsirEditionFor(settings.uiLanguage),
+                    onChanged: (id) => ref
+                        .read(settingsProvider.notifier)
+                        .setTafsirEdition(settings.uiLanguage, id),
+                  ),
+                  _ReciterTile(
+                    value: settings.reciter,
+                    onChanged: (id) =>
+                        ref.read(settingsProvider.notifier).setReciter(id),
+                  ),
+                ];
+                return FTileGroup.builder(
+                  count: tiles.length,
+                  divider: FItemDivider.indented,
+                  tileBuilder: (_, index) => tiles[index],
+                );
+              },
+            ),
+          ]),
+          section(l10n.contentUpdate, [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+              child: Text(
+                l10n.lastSyncValue(_lastSyncLabel()),
+                style: theme.typography.body.xs.copyWith(
+                  color: theme.colors.mutedForeground,
+                ),
+              ),
+            ),
+            if (_report != null && !_report!.ok)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: FAlert(
+                  title: Text(_report!.error ?? l10n.contentNeedsConnection),
+                  icon: const Icon(FLucideIcons.circleAlert),
+                ),
+              ),
+            FTileGroup(
+              children: [
+                FTile(
+                  title: Text(l10n.autoSync),
+                  subtitle: Text(l10n.autoSyncHint),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            AdaptiveMenuField<AutoSyncInterval>(
+              value: settings.autoSyncInterval,
+              items: AutoSyncInterval.values,
+              labelOf: (value) => _syncIntervalLabel(l10n, value),
+              onChanged: (value) => ref
+                  .read(settingsProvider.notifier)
+                  .setAutoSyncInterval(value),
+            ),
+            const SizedBox(height: 10),
+            FButton(
+              variant: FButtonVariant.outline,
+              onPress: _syncing ? null : _sync,
+              prefix: _syncing
+                  ? const FCircularProgress(size: FCircularProgressSizeVariant.sm)
+                  : const Icon(FLucideIcons.refreshCw),
+              child: Text(l10n.contentUpdate),
+            ),
+          ]),
+          section(l10n.storage, [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+              child: Text(
+                _storageLabel(),
+                style: theme.typography.body.sm,
+              ),
+            ),
+            FTileGroup(
+              children: [
+                FTile(
+                  title: Text(l10n.downloads),
+                  subtitle: Text(l10n.downloadsHint),
+                  suffix: const Icon(FLucideIcons.chevronRight, size: 18),
+                  onPress: () => context.push('/downloads'),
+                ),
+              ],
+            ),
+          ]),
+          section(l10n.data, [
+            FTileGroup(
+              divider: FItemDivider.indented,
+              children: [
+                FTile(
+                  title: Text(l10n.exportData),
+                  subtitle: Text(l10n.exportDataHint),
+                  enabled: !_dataBusy,
+                  suffix: const Icon(FLucideIcons.upload, size: 18),
+                  onPress: _exportData,
+                ),
+                FTile(
+                  title: Text(l10n.importData),
+                  subtitle: Text(l10n.importDataHint),
+                  enabled: !_dataBusy,
+                  suffix: const Icon(FLucideIcons.download, size: 18),
+                  onPress: _importData,
+                ),
+              ],
+            ),
+          ]),
+          FTileGroup(
+            children: [
+              FTile(
+                title: Text(l10n.about),
+                subtitle: Text(l10n.sources),
+                suffix: const Icon(FLucideIcons.chevronRight, size: 18),
+                onPress: () => context.push('/about'),
+              ),
+            ],
+          ),
+          if (reachable.isLoading)
+            const Padding(
+              padding: EdgeInsets.only(top: 16),
+              child: Center(child: FCircularProgress()),
+            ),
+        ],
+      ),
     );
   }
 
-  void _showGestures() {
-    context.push('/gesture-guide');
+  String _syncIntervalLabel(AppLocalizations l10n, AutoSyncInterval value) =>
+      switch (value) {
+        AutoSyncInterval.day => l10n.syncEveryDay,
+        AutoSyncInterval.week => l10n.syncEveryWeek,
+        AutoSyncInterval.month => l10n.syncEveryMonth,
+        AutoSyncInterval.never => l10n.syncNever,
+      };
+
+  String _lastSyncLabel() {
+    final last = _report?.at ?? ref.read(syncServiceProvider).lastSync();
+    if (last == null) return '—';
+    return localizeNumerals(
+      context,
+      MaterialLocalizations.of(context).formatShortDate(last),
+    );
+  }
+
+  String _storageLabel() {
+    final usage = ref.watch(storageUsageProvider);
+    return usage.when(
+      data: (bytes) => localizeNumerals(context, formatStorageBytes(bytes)),
+      loading: () => '—',
+      error: (error, stack) => '—',
+    );
+  }
+
+  void toast(String message) => showFToast(
+        context: context,
+        title: Text(message),
+        icon: const Icon(FLucideIcons.info, size: 18),
+      );
+
+  Future<void> _sync() async {
+    setState(() => _syncing = true);
+    final report = await ref.read(syncServiceProvider).update(force: true);
+    if (!mounted) return;
+    setState(() {
+      _report = report;
+      _syncing = false;
+    });
   }
 
   Future<void> _exportData() async {
@@ -93,9 +420,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       );
     } on Object {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(l10n.exportFailed)),
-      );
+      toast(l10n.exportFailed);
     } finally {
       if (mounted) setState(() => _dataBusy = false);
     }
@@ -115,9 +440,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       data = WaraqExportData.decode(await file.readAsString());
     } on Object {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(l10n.importFailed)),
-      );
+      toast(l10n.importFailed);
       return;
     }
     if (!mounted) return;
@@ -141,852 +464,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         );
       }
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(l10n.importDone)),
-      );
+      toast(l10n.importDone);
     } on Object {
       if (!mounted) return;
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(l10n.importFailed)),
-      );
+      toast(l10n.importFailed);
     } finally {
       if (mounted) setState(() => _dataBusy = false);
     }
-  }
-
-  Widget _cupertinoBody(
-    BuildContext context,
-    AppLocalizations l10n,
-    WaraqSettings settings,
-    AsyncValue<bool> reachable,
-  ) {
-    return ListView(
-      padding: const EdgeInsets.only(top: 6, bottom: 40),
-      children: [
-        if (reachable.valueOrNull == false)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
-            child: _OfflineNotice(
-              onRetry: () => ref.invalidate(contentReachableProvider),
-            ),
-          ),
-        _Group(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-              child: _themeControl(l10n, settings),
-            ),
-            const LanguagePickerTile(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: Center(child: _numeralsControl(l10n, settings)),
-            ),
-          ],
-        ),
-        _Group(
-          header: _Header(l10n.reading),
-          children: [
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.numbers),
-              padding: _kRowPadding,
-              title: Text(l10n.alwaysShowPageNumber),
-              trailing: AdaptiveSwitch(
-                value: settings.alwaysShowPageNumber,
-                onChanged: (value) => ref
-                    .read(settingsProvider.notifier)
-                    .setAlwaysShowPageNumber(value),
-              ),
-              onTap: () => ref
-                  .read(settingsProvider.notifier)
-                  .setAlwaysShowPageNumber(!settings.alwaysShowPageNumber),
-            ),
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.tajweed),
-              padding: _kRowPadding,
-              title: Text(l10n.tajweed),
-              subtitle: Text(l10n.tajweedHint),
-              trailing: AdaptiveSwitch(
-                value: settings.tajweedColors,
-                onChanged: (value) => ref
-                    .read(settingsProvider.notifier)
-                    .setTajweedColors(value),
-              ),
-              onTap: () => ref
-                  .read(settingsProvider.notifier)
-                  .setTajweedColors(!settings.tajweedColors),
-            ),
-            if (settings.tajweedColors) ...[
-              CupertinoListTile(
-                leading: Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Icon(
-                    AppIcons.mushaf,
-                    size: 20,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                padding: _kRowPadding,
-                title: Text(l10n.tajweedMushaf),
-                trailing: AdaptiveSwitch(
-                  value: settings.tajweedMushaf,
-                  onChanged: (value) => ref
-                      .read(settingsProvider.notifier)
-                      .setTajweedMushaf(value),
-                ),
-                onTap: () => ref
-                    .read(settingsProvider.notifier)
-                    .setTajweedMushaf(!settings.tajweedMushaf),
-              ),
-              CupertinoListTile(
-                leading: Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Icon(
-                    AppIcons.ayahView,
-                    size: 20,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                padding: _kRowPadding,
-                title: Text(l10n.tajweedAyahView),
-                trailing: AdaptiveSwitch(
-                  value: settings.tajweedAyahView,
-                  onChanged: (value) => ref
-                      .read(settingsProvider.notifier)
-                      .setTajweedAyahView(value),
-                ),
-                onTap: () => ref
-                    .read(settingsProvider.notifier)
-                    .setTajweedAyahView(!settings.tajweedAyahView),
-              ),
-            ],
-            if (!isArabicUi(context))
-              CupertinoListTile(
-                leading: const _IconTile(AppIcons.translate),
-                padding: _kRowPadding,
-                title: Text(l10n.transliteration),
-                trailing: AdaptiveSwitch(
-                  value: settings.showTransliteration,
-                  onChanged: (value) => ref
-                      .read(settingsProvider.notifier)
-                      .setShowTransliteration(value),
-                ),
-                onTap: () => ref
-                    .read(settingsProvider.notifier)
-                    .setShowTransliteration(!settings.showTransliteration),
-              ),
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.stretch),
-              padding: _kRowPadding,
-              title: Text(l10n.allowStretching),
-              subtitle: Text(
-                l10n.allowStretchingHint,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: AdaptiveSwitch(
-                value: settings.allowStretching,
-                onChanged: (value) => ref
-                    .read(settingsProvider.notifier)
-                    .setAllowStretching(value),
-              ),
-              onTap: () => ref
-                  .read(settingsProvider.notifier)
-                  .setAllowStretching(!settings.allowStretching),
-            ),
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.keepScreenOn),
-              padding: _kRowPadding,
-              title: Text(l10n.keepScreenOn),
-              subtitle: Text(l10n.keepScreenOnHint),
-              trailing: AdaptiveSwitch(
-                value: settings.keepScreenOn,
-                onChanged: (value) => ref
-                    .read(settingsProvider.notifier)
-                    .setKeepScreenOn(value),
-              ),
-              onTap: () => ref
-                  .read(settingsProvider.notifier)
-                  .setKeepScreenOn(!settings.keepScreenOn),
-            ),
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.fancyPageTurn),
-              padding: _kRowPadding,
-              title: Text(l10n.fancyPageTurn),
-              subtitle: Text(
-                l10n.fancyPageTurnHint,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: AdaptiveSwitch(
-                value: settings.fancyPageTurn,
-                onChanged: (value) => ref
-                    .read(settingsProvider.notifier)
-                    .setFancyPageTurn(value),
-              ),
-              onTap: () => ref
-                  .read(settingsProvider.notifier)
-                  .setFancyPageTurn(!settings.fancyPageTurn),
-            ),
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.palette),
-              padding: _kRowPadding,
-              title: Text(l10n.colourGuide),
-              subtitle: Text(l10n.colourGuideSubtitle),
-              trailing: const Icon(AppIcons.chevronForward, size: 16),
-              onTap: () => context.push('/guide'),
-            ),
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.tap),
-              padding: _kRowPadding,
-              title: Text(l10n.showGestureHints),
-              trailing: const Icon(AppIcons.chevronForward, size: 16),
-              onTap: _showGestures,
-            ),
-          ],
-        ),
-        _Group(
-          header: _Header(l10n.translation),
-          children: [
-            _EditionTile(
-              kind: 'translation',
-              icon: AppIcons.book,
-              title: l10n.translation,
-              value: settings.translationEdition,
-              onChanged: (id) => ref
-                  .read(settingsProvider.notifier)
-                  .setTranslationEdition(id),
-            ),
-            const _SecondTranslationTile(),
-            if (kExperimentalUiLocales.isNotEmpty)
-              CupertinoListTile(
-                leading: const _IconTile(AppIcons.translate),
-                padding: _kRowPadding,
-                title: Text(l10n.experimentalUiTranslation),
-                subtitle: Text(
-                  l10n.experimentalUiTranslationHint,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: AdaptiveSwitch(
-                  value: settings.experimentalUiTranslation,
-                  onChanged: (value) => ref
-                      .read(settingsProvider.notifier)
-                      .setExperimentalUiTranslation(value),
-                ),
-                onTap: () => ref
-                    .read(settingsProvider.notifier)
-                    .setExperimentalUiTranslation(
-                      !settings.experimentalUiTranslation,
-                    ),
-              ),
-            _EditionTile(
-              kind: 'tafsir',
-              icon: AppIcons.article,
-              title: l10n.tafsir,
-              value: settings.tafsirEditionFor(settings.uiLanguage),
-              onChanged: (id) => ref
-                  .read(settingsProvider.notifier)
-                  .setTafsirEdition(settings.uiLanguage, id),
-            ),
-            _ReciterTile(
-              icon: AppIcons.voice,
-              value: settings.reciter,
-              onChanged: (id) =>
-                  ref.read(settingsProvider.notifier).setReciter(id),
-            ),
-          ],
-        ),
-        _Group(
-          header: _Header(l10n.contentUpdate),
-          children: [
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.schedule),
-              padding: _kRowPadding,
-              title: Text(l10n.autoSync),
-              subtitle: Text(
-                l10n.autoSyncHint,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: SizedBox(
-                width: 104,
-                child: AdaptiveMenuField<AutoSyncInterval>(
-                  value: settings.autoSyncInterval,
-                  items: AutoSyncInterval.values,
-                  labelOf: (value) => _syncIntervalLabel(l10n, value),
-                  onChanged: (value) => ref
-                      .read(settingsProvider.notifier)
-                      .setAutoSyncInterval(value),
-                ),
-              ),
-            ),
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.refresh),
-              padding: _kRowPadding,
-              title: Text(l10n.contentUpdate),
-              subtitle: Text(l10n.lastSyncValue(_lastSyncLabel())),
-              trailing: _syncing
-                  ? const CupertinoActivityIndicator(radius: 8)
-                  : null,
-              onTap: _syncing ? null : _sync,
-            ),
-            if (_report != null && !_report!.ok)
-              CupertinoListTile(
-                padding: _kRowPadding,
-                title: Text(_report!.error ?? ''),
-              ),
-          ],
-        ),
-        _Group(
-          header: _Header(l10n.storage),
-          children: [
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.storage),
-              padding: _kRowPadding,
-              title: Text(l10n.storage),
-              trailing: Text(
-                _storageLabel(),
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.download),
-              padding: _kRowPadding,
-              title: Text(l10n.downloads),
-              trailing: const Icon(AppIcons.chevronForward, size: 16),
-              onTap: () => context.push('/downloads'),
-            ),
-          ],
-        ),
-        _Group(
-          header: _Header(l10n.data),
-          children: [
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.share),
-              padding: _kRowPadding,
-              title: Text(l10n.exportData),
-              subtitle: Text(
-                l10n.exportDataHint,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: _dataBusy ? null : _exportData,
-            ),
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.download),
-              padding: _kRowPadding,
-              title: Text(l10n.importData),
-              subtitle: Text(
-                l10n.importDataHint,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: _dataBusy ? null : _importData,
-            ),
-          ],
-        ),
-        _Group(
-          children: [
-            CupertinoListTile(
-              leading: const _IconTile(AppIcons.info),
-              padding: _kRowPadding,
-              title: Text(l10n.about),
-              subtitle: Text(l10n.sources),
-              trailing: const Icon(AppIcons.chevronForward, size: 16),
-              onTap: () => context.push('/about'),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _materialBody(
-    BuildContext context,
-    AppLocalizations l10n,
-    WaraqSettings settings,
-    AsyncValue<bool> reachable,
-  ) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      children: [
-        if (reachable.valueOrNull == false)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: _OfflineNotice(
-              onRetry: () => ref.invalidate(contentReachableProvider),
-            ),
-          ),
-        _Section(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _themeControl(l10n, settings),
-              const SizedBox(height: 12),
-              const LanguagePickerTile(),
-              const SizedBox(height: 12),
-              Center(child: _numeralsControl(l10n, settings)),
-            ],
-          ),
-        ),
-        _Section(
-          title: l10n.reading,
-          child: Column(
-            children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.alwaysShowPageNumber),
-                value: settings.alwaysShowPageNumber,
-                onChanged: (value) => ref
-                    .read(settingsProvider.notifier)
-                    .setAlwaysShowPageNumber(value),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.tajweed),
-                subtitle: Text(l10n.tajweedHint),
-                value: settings.tajweedColors,
-                onChanged: (value) => ref
-                    .read(settingsProvider.notifier)
-                    .setTajweedColors(value),
-              ),
-              if (settings.tajweedColors) ...[
-                SwitchListTile(
-                  contentPadding: const EdgeInsets.only(left: 28),
-                  title: Text(l10n.tajweedMushaf),
-                  value: settings.tajweedMushaf,
-                  onChanged: (value) => ref
-                      .read(settingsProvider.notifier)
-                      .setTajweedMushaf(value),
-                ),
-                SwitchListTile(
-                  contentPadding: const EdgeInsets.only(left: 28),
-                  title: Text(l10n.tajweedAyahView),
-                  value: settings.tajweedAyahView,
-                  onChanged: (value) => ref
-                      .read(settingsProvider.notifier)
-                      .setTajweedAyahView(value),
-                ),
-              ],
-              if (!isArabicUi(context))
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.transliteration),
-                  value: settings.showTransliteration,
-                  onChanged: (value) => ref
-                      .read(settingsProvider.notifier)
-                      .setShowTransliteration(value),
-                ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.allowStretching),
-                subtitle: Text(l10n.allowStretchingHint),
-                value: settings.allowStretching,
-                onChanged: (value) => ref
-                    .read(settingsProvider.notifier)
-                    .setAllowStretching(value),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.keepScreenOn),
-                subtitle: Text(l10n.keepScreenOnHint),
-                value: settings.keepScreenOn,
-                onChanged: (value) => ref
-                    .read(settingsProvider.notifier)
-                    .setKeepScreenOn(value),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(l10n.fancyPageTurn),
-                subtitle: Text(l10n.fancyPageTurnHint),
-                value: settings.fancyPageTurn,
-                onChanged: (value) => ref
-                    .read(settingsProvider.notifier)
-                    .setFancyPageTurn(value),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.palette),
-                title: Text(l10n.colourGuide),
-                subtitle: Text(l10n.colourGuideSubtitle),
-                trailing: const Icon(AppIcons.chevronForward),
-                onTap: () => context.push('/guide'),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.tap),
-                title: Text(l10n.showGestureHints),
-                trailing: const Icon(AppIcons.chevronForward),
-                onTap: _showGestures,
-              ),
-            ],
-          ),
-        ),
-        _Section(
-          title: l10n.translation,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _EditionTile(
-                kind: 'translation',
-                icon: AppIcons.book,
-                title: l10n.translation,
-                value: settings.translationEdition,
-                onChanged: (id) => ref
-                    .read(settingsProvider.notifier)
-                    .setTranslationEdition(id),
-              ),
-              const _SecondTranslationTile(),
-              if (kExperimentalUiLocales.isNotEmpty)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(l10n.experimentalUiTranslation),
-                  subtitle: Text(l10n.experimentalUiTranslationHint),
-                  value: settings.experimentalUiTranslation,
-                  onChanged: (value) => ref
-                      .read(settingsProvider.notifier)
-                      .setExperimentalUiTranslation(value),
-                ),
-              _EditionTile(
-                kind: 'tafsir',
-                icon: AppIcons.article,
-                title: l10n.tafsir,
-                value: settings.tafsirEditionFor(settings.uiLanguage),
-                onChanged: (id) => ref
-                    .read(settingsProvider.notifier)
-                    .setTafsirEdition(settings.uiLanguage, id),
-              ),
-              _ReciterTile(
-                icon: AppIcons.voice,
-                value: settings.reciter,
-                onChanged: (id) =>
-                    ref.read(settingsProvider.notifier).setReciter(id),
-              ),
-            ],
-          ),
-        ),
-        _Section(
-          title: l10n.contentUpdate,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l10n.lastSyncValue(_lastSyncLabel()),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              if (_report != null && !_report!.ok)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    _report!.error ?? '',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              const SizedBox(height: 10),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.schedule),
-                title: Text(l10n.autoSync),
-                subtitle: Text(
-                  l10n.autoSyncHint,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                trailing: SizedBox(
-                  width: 112,
-                  child: AdaptiveMenuField<AutoSyncInterval>(
-                    value: settings.autoSyncInterval,
-                    items: AutoSyncInterval.values,
-                    labelOf: (value) => _syncIntervalLabel(l10n, value),
-                    onChanged: (value) => ref
-                        .read(settingsProvider.notifier)
-                        .setAutoSyncInterval(value),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              FilledButton.tonal(
-                onPressed: _syncing ? null : _sync,
-                child: _syncing
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(l10n.contentUpdate),
-              ),
-            ],
-          ),
-        ),
-        _Section(
-          title: l10n.storage,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _storageLabel(),
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 6),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.download),
-                title: Text(l10n.downloads),
-                subtitle: Text(l10n.downloadsHint),
-                trailing: const Icon(AppIcons.chevronForward),
-                onTap: () => context.push('/downloads'),
-              ),
-            ],
-          ),
-        ),
-        _Section(
-          title: l10n.data,
-          child: Column(
-            children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                enabled: !_dataBusy,
-                leading: const Icon(AppIcons.share),
-                title: Text(l10n.exportData),
-                subtitle: Text(l10n.exportDataHint),
-                onTap: _exportData,
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                enabled: !_dataBusy,
-                leading: const Icon(AppIcons.download),
-                title: Text(l10n.importData),
-                subtitle: Text(l10n.importDataHint),
-                onTap: _importData,
-              ),
-            ],
-          ),
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(AppIcons.info),
-          title: Text(l10n.about),
-          subtitle: Text(l10n.sources),
-          trailing: const Icon(AppIcons.chevronForward),
-          onTap: () => context.push('/about'),
-        ),
-      ],
-    );
-  }
-
-  Widget _numeralsControl(AppLocalizations l10n, WaraqSettings settings) {
-    return _glassSegment(
-      AdaptiveSegmented<NumeralStyle>(
-        value: settings.numeralStyle,
-        transparentBackground: true,
-        childPadding: const EdgeInsets.symmetric(vertical: 7, horizontal: 14),
-        onChanged: (style) =>
-            ref.read(settingsProvider.notifier).setNumeralStyle(style),
-        children: {
-          NumeralStyle.western: Text(l10n.westernNumerals),
-          NumeralStyle.eastern: Text(l10n.easternNumerals),
-        },
-      ),
-    );
-  }
-
-  Widget _themeControl(AppLocalizations l10n, WaraqSettings settings) {
-    final children = <PaperTheme, Widget>{
-      PaperTheme.paper: _Segment(label: l10n.paper, glyph: ThemeGlyph.sun),
-      PaperTheme.sepia: _Segment(label: l10n.sepia, glyph: ThemeGlyph.sunset),
-      PaperTheme.evening: _Segment(
-        label: l10n.evening,
-        glyph: ThemeGlyph.moonHorizon,
-      ),
-      PaperTheme.night: _Segment(label: l10n.night, glyph: ThemeGlyph.moon),
-    };
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        if (constraints.maxWidth < kThemeGridBreakpoint) {
-          return ThemeGrid(
-            children: children,
-            value: settings.theme,
-            onChanged: (theme) =>
-                ref.read(settingsProvider.notifier).setTheme(theme),
-          );
-        }
-        return FittedBox(
-          fit: BoxFit.scaleDown,
-          child: _glassSegment(
-            AdaptiveSegmented<PaperTheme>(
-              value: settings.theme,
-              transparentBackground: true,
-              childPadding: const EdgeInsets.symmetric(
-                vertical: 7,
-                horizontal: 4,
-              ),
-              onChanged: (theme) =>
-                  ref.read(settingsProvider.notifier).setTheme(theme),
-              children: children,
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _glassSegment(Widget child) {
-    if (!useCupertino) return child;
-    return GlassSurface(
-      borderRadius: const BorderRadius.all(Radius.circular(10)),
-      blur: 12,
-      padding: EdgeInsets.zero,
-      child: child,
-    );
-  }
-
-  String _syncIntervalLabel(AppLocalizations l10n, AutoSyncInterval value) {
-    return switch (value) {
-      AutoSyncInterval.day => l10n.syncEveryDay,
-      AutoSyncInterval.week => l10n.syncEveryWeek,
-      AutoSyncInterval.month => l10n.syncEveryMonth,
-      AutoSyncInterval.never => l10n.syncNever,
-    };
-  }
-
-  String _lastSyncLabel() {
-    final last = _report?.at ?? ref.read(syncServiceProvider).lastSync();
-    if (last == null) return '—';
-    return localizeNumerals(
-      context,
-      MaterialLocalizations.of(context).formatShortDate(last),
-    );
-  }
-
-  String _storageLabel() {
-    final usage = ref.watch(storageUsageProvider);
-    return usage.when(
-      data: (bytes) => localizeNumerals(context, formatStorageBytes(bytes)),
-      loading: () => '—',
-      error: (error, stack) => '—',
-    );
-  }
-
-  Future<void> _sync() async {
-    setState(() => _syncing = true);
-    final report = await ref.read(syncServiceProvider).update(force: true);
-    if (!mounted) return;
-    setState(() {
-      _report = report;
-      _syncing = false;
-    });
-  }
-
-}
-
-class _Header extends StatelessWidget {
-  const _Header(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.1,
-        color: scheme.onSurfaceVariant,
-      ),
-    );
-  }
-}
-
-const EdgeInsetsDirectional _kRowPadding =
-    EdgeInsetsDirectional.fromSTEB(16, 12, 16, 12);
-
-/// iOS 26–style grouped section: a large-radius card of rows on the grouped
-/// canvas, with title-case headers and roomier row height.
-class _Group extends StatelessWidget {
-  const _Group({this.header, required this.children});
-
-  final Widget? header;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (header != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 7),
-              child: header,
-            ),
-          ClipRRect(
-            borderRadius: const BorderRadius.all(Radius.circular(26)),
-            child: ColoredBox(
-              color: scheme.surface,
-              child: Column(
-                children: [
-                  for (var i = 0; i < children.length; i++) ...[
-                    if (i > 0)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 60),
-                        child: Container(
-                          height: 0.5,
-                          color: scheme.outline.withValues(alpha: 0.5),
-                        ),
-                      ),
-                    children[i],
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _IconTile extends StatelessWidget {
-  const _IconTile(this.icon);
-
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: 29,
-      height: 29,
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(7),
-      ),
-      child: Icon(
-        icon,
-        size: 17,
-        color: scheme.onSurface,
-      ),
-    );
   }
 }
 
 class _EditionTile extends ConsumerWidget {
   const _EditionTile({
     required this.kind,
-    required this.icon,
     required this.title,
     required this.value,
     required this.onChanged,
   });
 
   final String kind;
-  final IconData icon;
   final String title;
   final int value;
   final ValueChanged<int> onChanged;
@@ -998,7 +494,6 @@ class _EditionTile extends ConsumerWidget {
     final list = sortedEditions(editions.valueOrNull ?? const <Edition>[]);
     final Edition? current =
         list.isEmpty ? null : (editionById(list, value) ?? list.first);
-
     final subtitle = editions.isLoading
         ? null
         : editions.hasError && list.isEmpty
@@ -1023,8 +518,8 @@ class _EditionTile extends ConsumerWidget {
               for (final candidate in list)
                 if (languageKey(candidate.language) == language) candidate,
             ];
-            final index = inLanguage
-                .indexWhere((candidate) => candidate.id == edition.id);
+            final index =
+                inLanguage.indexWhere((candidate) => candidate.id == edition.id);
             final picked = await showChoice<Edition>(
               context,
               title: title,
@@ -1034,65 +529,20 @@ class _EditionTile extends ConsumerWidget {
             );
             if (picked != null) onChanged(picked.id);
           };
-
-    if (useCupertino) {
-      return CupertinoListTile(
-        leading: _IconTile(icon),
-        padding: _kRowPadding,
-        title: Text(title),
-        subtitle: subtitle == null
-            ? null
-            : Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (editions.isLoading)
-              const CupertinoActivityIndicator(radius: 7),
-            const SizedBox(width: 6),
-            const Icon(AppIcons.chevronForward, size: 16),
-          ],
-        ),
-        onTap: onTap,
-      );
-    }
-    final theme = Theme.of(context);
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon),
+    return FTile(
       title: Text(title),
-      subtitle: Text(
-        subtitle ?? '—',
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-      ),
-      trailing: editions.isLoading
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(AppIcons.chevronForward),
-      onTap: onTap,
+      subtitle: subtitle == null ? null : Text(subtitle),
+      suffix: editions.isLoading
+          ? const FCircularProgress(size: FCircularProgressSizeVariant.sm)
+          : const Icon(FLucideIcons.chevronRight, size: 18),
+      onPress: onTap,
     );
   }
 }
 
 class _ReciterTile extends ConsumerWidget {
-  const _ReciterTile({
-    required this.icon,
-    required this.value,
-    required this.onChanged,
-  });
+  const _ReciterTile({required this.value, required this.onChanged});
 
-  final IconData icon;
   final int value;
   final ValueChanged<int> onChanged;
 
@@ -1112,7 +562,6 @@ class _ReciterTile extends ConsumerWidget {
       }
     }
     final currentId = current?.id;
-
     final subtitle = reciters.isLoading
         ? null
         : reciters.hasError && list.isEmpty
@@ -1133,59 +582,43 @@ class _ReciterTile extends ConsumerWidget {
             );
             if (picked != null) onChanged(picked.id);
           };
-
-    if (useCupertino) {
-      return CupertinoListTile(
-        leading: _IconTile(icon),
-        padding: _kRowPadding,
-        title: Text(l10n.reciter),
-        subtitle: subtitle == null
-            ? null
-            : Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (reciters.isLoading)
-              const CupertinoActivityIndicator(radius: 7),
-            const SizedBox(width: 6),
-            const Icon(AppIcons.chevronForward, size: 16),
-          ],
-        ),
-        onTap: onTap,
-      );
-    }
-    final theme = Theme.of(context);
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon),
+    return FTile(
       title: Text(l10n.reciter),
-      subtitle: Text(
-        subtitle ?? '—',
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-      ),
-      trailing: reciters.isLoading
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(AppIcons.chevronForward),
-      onTap: onTap,
+      subtitle: subtitle == null ? null : Text(subtitle),
+      suffix: reciters.isLoading
+          ? const FCircularProgress(size: FCircularProgressSizeVariant.sm)
+          : const Icon(FLucideIcons.chevronRight, size: 18),
+      onPress: onTap,
     );
   }
 }
 
 class _SecondTranslationTile extends ConsumerWidget {
   const _SecondTranslationTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final settings = ref.watch(settingsProvider);
+    final editions = ref.watch(editionsProvider('translation'));
+    final list = sortedEditions(editions.valueOrNull ?? const <Edition>[]);
+    final Edition? current = settings.secondTranslationEdition == null
+        ? null
+        : editionById(list, settings.secondTranslationEdition!);
+    final subtitle = editions.isLoading
+        ? null
+        : editions.hasError && list.isEmpty
+            ? l10n.contentNeedsConnection
+            : current == null
+                ? l10n.none
+                : '${current.name} · ${languageLabel(current.language)}';
+    return FTile(
+      title: Text(l10n.secondTranslation),
+      subtitle: subtitle == null ? null : Text(subtitle),
+      suffix: const Icon(FLucideIcons.chevronRight, size: 18),
+      onPress: () => _pick(context, ref, list, current),
+    );
+  }
 
   Future<void> _pick(
     BuildContext context,
@@ -1242,159 +675,5 @@ class _SecondTranslationTile extends ConsumerWidget {
           .read(settingsProvider.notifier)
           .setSecondTranslationEdition(picked.id);
     }
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final settings = ref.watch(settingsProvider);
-    final editions = ref.watch(editionsProvider('translation'));
-    final list = sortedEditions(editions.valueOrNull ?? const <Edition>[]);
-    final current = settings.secondTranslationEdition == null
-        ? null
-        : editionById(list, settings.secondTranslationEdition!);
-    final subtitle = editions.isLoading
-        ? null
-        : editions.hasError && list.isEmpty
-            ? l10n.contentNeedsConnection
-            : current == null
-                ? l10n.none
-                : '${current.name} · ${languageLabel(current.language)}';
-    final enabled = list.isNotEmpty;
-
-    if (useCupertino) {
-      return CupertinoListTile(
-        leading: const _IconTile(AppIcons.compare),
-        padding: _kRowPadding,
-        title: Text(l10n.secondTranslation),
-        subtitle: subtitle == null
-            ? null
-            : Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (editions.isLoading)
-              const CupertinoActivityIndicator(radius: 7),
-            const SizedBox(width: 6),
-            const Icon(AppIcons.chevronForward, size: 16),
-          ],
-        ),
-        onTap: enabled ? () => _pick(context, ref, list, current) : null,
-      );
-    }
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: const Icon(AppIcons.compare),
-      title: Text(l10n.secondTranslation),
-      subtitle: Text(
-        subtitle ?? '—',
-        style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
-      ),
-      trailing: editions.isLoading
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(AppIcons.chevronForward),
-      onTap: enabled ? () => _pick(context, ref, list, current) : null,
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  const _Section({this.title, required this.child});
-
-  final String? title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (title != null) ...[
-            Text(
-              title!,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    letterSpacing: 0.2,
-                  ),
-            ),
-            const SizedBox(height: 10),
-          ],
-          child,
-          const SizedBox(height: 6),
-          const Divider(height: 1),
-        ],
-      ),
-    );
-  }
-}
-
-class _Segment extends StatelessWidget {
-  const _Segment({required this.label, required this.glyph});
-
-  final String label;
-  final ThemeGlyph glyph;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ThemeGlyphIcon(glyph: glyph, size: 18),
-        const SizedBox(width: 5),
-        Text(label),
-      ],
-    );
-  }
-}
-
-class _OfflineNotice extends StatelessWidget {
-  const _OfflineNotice({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Icon(AppIcons.cloudOff, size: 19, color: scheme.onSurfaceVariant),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              l10n.offlineSettings,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                height: 1.35,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: onRetry,
-            child: Text(l10n.retry),
-          ),
-        ],
-      ),
-    );
   }
 }

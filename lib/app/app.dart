@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../data/settings.dart';
 import '../l10n/app_localizations.dart';
 import '../l10n/locale_names.dart';
 import 'adaptive.dart';
+import 'forui_theme.dart';
 import 'numerals.dart';
 import 'providers.dart';
 import 'router.dart';
@@ -109,6 +111,12 @@ class _WaraqAppState extends ConsumerState<WaraqApp>
       settings.uiLanguage,
       includeExperimental: settings.experimentalUiTranslation,
     );
+    final foruiTheme = buildForuiTheme(
+      brightness: brightness,
+      paper: settings.theme,
+      arabicUi: language == 'ar',
+      accent: accent,
+    );
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       debugShowCheckedModeBanner: false,
@@ -120,16 +128,25 @@ class _WaraqAppState extends ConsumerState<WaraqApp>
         accent: accent,
       ),
       themeMode: ThemeMode.light,
-      builder: (context, child) => NumeralScope(
-        style: settings.numeralStyle,
-        child: MediaQuery(
-          data: MediaQuery.of(context).copyWith(platformBrightness: brightness),
-          child: child!,
+      builder: (context, child) => FTheme(
+        data: foruiTheme,
+        child: FToaster(
+          child: FTooltipGroup(
+            child: NumeralScope(
+              style: settings.numeralStyle,
+              child: MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(platformBrightness: brightness),
+                child: child!,
+              ),
+            ),
+          ),
         ),
       ),
       locale: localeFromTag(language),
       localizationsDelegates: const [
         AppLocalizations.delegate,
+        ...FLocalizations.localizationsDelegates,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,

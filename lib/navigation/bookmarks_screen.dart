@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 
 import '../app/adaptive.dart';
 import '../app/app_icons.dart';
@@ -28,17 +29,41 @@ class BookmarksScreen extends ConsumerWidget {
         title: l10n.bookmarks,
         body: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
-              child: Material(
-                color: Colors.transparent,
-                child: TabBar(
-                  tabs: [
-                    Tab(text: l10n.bookmarks),
-                    Tab(text: l10n.highlightsTab),
-                  ],
-                ),
-              ),
+            Builder(
+              builder: (context) {
+                final tab = DefaultTabController.of(context);
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                  child: ListenableBuilder(
+                    listenable: tab,
+                    builder: (context, _) => Row(
+                      children: [
+                        Expanded(
+                          child: FButton(
+                            variant: tab.index == 0
+                                ? FButtonVariant.primary
+                                : FButtonVariant.outline,
+                            size: FButtonSizeVariant.sm,
+                            onPress: () => tab.animateTo(0),
+                            child: Text(l10n.bookmarks),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: FButton(
+                            variant: tab.index == 1
+                                ? FButtonVariant.primary
+                                : FButtonVariant.outline,
+                            size: FButtonSizeVariant.sm,
+                            onPress: () => tab.animateTo(1),
+                            child: Text(l10n.highlightsTab),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
             Expanded(
               child: TabBarView(

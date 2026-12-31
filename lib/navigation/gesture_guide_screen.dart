@@ -2,16 +2,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../app/adaptive.dart';
-import '../app/glass.dart';
 import '../app/language_picker.dart';
 import '../app/app_icons.dart';
 import '../app/providers.dart';
 import '../app/theme.dart';
-import '../app/theme_grid.dart';
-import '../app/theme_glyph.dart';
+import '../app/theme_selector.dart';
 import '../data/settings.dart';
 import '../l10n/app_localizations.dart';
 
@@ -66,24 +65,27 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
     ];
     final last = _index == pages.length - 1;
 
-    return Scaffold(
-      backgroundColor: theme.colorScheme.surface,
-      body: SafeArea(
-        child: Column(
+    return FScaffold(
+      childPad: false,
+      header: FHeader.nested(
+        title: Text(l10n.gestureGuideTitle),
+        prefixes: [
+          if (Navigator.of(context).canPop())
+            FHeaderAction.back(onPress: () => Navigator.of(context).maybePop()),
+        ],
+        suffixes: [
+          if (!last)
+            FButton(
+              variant: FButtonVariant.ghost,
+              size: FButtonSizeVariant.sm,
+              mainAxisSize: MainAxisSize.min,
+              onPress: _finish,
+              child: Text(l10n.gestureGuideSkip),
+            ),
+        ],
+      ),
+      child: Column(
           children: [
-            if (!last)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: _finish,
-                      child: Text(l10n.gestureGuideSkip),
-                    ),
-                  ],
-                ),
-              ),
             Expanded(
               child: PageView.builder(
                 controller: _controller,
@@ -133,8 +135,9 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
                                   constraints: const BoxConstraints(maxWidth: 460),
                                   child: SizedBox(
                                     width: double.infinity,
-                                    child: FilledButton(
-                                      onPressed: _finish,
+                                    child: FButton(
+                                      mainAxisSize: MainAxisSize.max,
+                                      onPress: _finish,
                                       child: Text(l10n.gestureGuideDone),
                                     ),
                                   ),
@@ -173,8 +176,10 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
                   ),
                   const Spacer(),
                   if (!last && _index > 0)
-                    FilledButton(
-                      onPressed: () {
+                    FButton(
+                      size: FButtonSizeVariant.sm,
+                      mainAxisSize: MainAxisSize.min,
+                      onPress: () {
                         _controller.nextPage(
                           duration: const Duration(milliseconds: 260),
                           curve: Curves.easeOutCubic,
@@ -187,36 +192,6 @@ class _GestureGuideScreenState extends ConsumerState<GestureGuideScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-Widget _glassSegment(Widget child) {
-  if (!useCupertino) return child;
-  return GlassSurface(
-    borderRadius: const BorderRadius.all(Radius.circular(10)),
-    blur: 12,
-    padding: EdgeInsets.zero,
-    child: child,
-  );
-}
-
-class _GuideSegment extends StatelessWidget {
-  const _GuideSegment({required this.label, required this.glyph});
-
-  final String label;
-  final ThemeGlyph glyph;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ThemeGlyphIcon(glyph: glyph, size: 18),
-        const SizedBox(width: 5),
-        Text(label),
-      ],
     );
   }
 }
@@ -229,17 +204,10 @@ class _WelcomePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final theme = FTheme.of(context);
+    final scheme = theme.colors;
     final settings = ref.watch(settingsProvider);
     final controller = ref.read(settingsProvider.notifier);
-
-    final labelStyle = TextStyle(
-      fontSize: 13,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.1,
-      color: scheme.onSurfaceVariant,
-    );
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
@@ -270,8 +238,9 @@ class _WelcomePage extends ConsumerWidget {
           Text(
             l10n.guideWelcomeTitle,
             textAlign: TextAlign.center,
-            style: theme.textTheme.headlineSmall?.copyWith(
+            style: theme.typography.display.sm.copyWith(
               fontWeight: FontWeight.w600,
+              color: scheme.foreground,
             ),
           ),
           const SizedBox(height: 8),
@@ -280,8 +249,8 @@ class _WelcomePage extends ConsumerWidget {
             child: Text(
               l10n.guideWelcomeDetail,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
+              style: theme.typography.body.sm.copyWith(
+                color: scheme.mutedForeground,
                 height: 1.5,
               ),
             ),
@@ -289,91 +258,46 @@ class _WelcomePage extends ConsumerWidget {
           const SizedBox(height: 20),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 460),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final themes = <PaperTheme, Widget>{
-                        PaperTheme.paper: _GuideSegment(
-                          label: l10n.paper,
-                          glyph: ThemeGlyph.sun,
-                        ),
-                        PaperTheme.sepia: _GuideSegment(
-                          label: l10n.sepia,
-                          glyph: ThemeGlyph.sunset,
-                        ),
-                        PaperTheme.evening: _GuideSegment(
-                          label: l10n.evening,
-                          glyph: ThemeGlyph.moonHorizon,
-                        ),
-                        PaperTheme.night: _GuideSegment(
-                          label: l10n.night,
-                          glyph: ThemeGlyph.moon,
-                        ),
-                      };
-                      if (constraints.maxWidth < kThemeGridBreakpoint) {
-                        return ThemeGrid(
-                          value: settings.theme,
-                          onChanged: controller.setTheme,
-                          children: themes,
-                        );
-                      }
-                      return FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: _glassSegment(
-                          AdaptiveSegmented<PaperTheme>(
-                            value: settings.theme,
-                            transparentBackground: true,
-                            childPadding: const EdgeInsets.symmetric(
-                              vertical: 7,
-                              horizontal: 4,
-                            ),
-                            onChanged: controller.setTheme,
-                            children: themes,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: LanguagePickerTile(
-                      contentPadding: EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                WaraqThemePicker(
+                  value: settings.theme,
+                  onChanged: controller.setTheme,
+                ),
+                const SizedBox(height: 12),
+                LanguagePickerTile(),
+                const SizedBox(height: 12),
+                FTileGroup(
+                  divider: FItemDivider.indented,
+                  children: [
+                    FTile(
+                      title: Text(l10n.tajweed),
+                      subtitle: Text(l10n.tajweedHint),
+                      suffix: FSwitch(
+                        value: settings.tajweedColors,
+                        onChange: controller.setTajweedColors,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.tajweed, style: labelStyle),
-                    subtitle: Text(l10n.tajweedHint),
-                    value: settings.tajweedColors,
-                    onChanged: controller.setTajweedColors,
-                  ),
-                  if (settings.tajweedColors) ...[
-                    SwitchListTile(
-                      contentPadding: const EdgeInsets.only(left: 12),
-                      title: Text(l10n.tajweedMushaf),
-                      value: settings.tajweedMushaf,
-                      onChanged: controller.setTajweedMushaf,
-                    ),
-                    SwitchListTile(
-                      contentPadding: const EdgeInsets.only(left: 12),
-                      title: Text(l10n.tajweedAyahView),
-                      value: settings.tajweedAyahView,
-                      onChanged: controller.setTajweedAyahView,
-                    ),
+                    if (settings.tajweedColors) ...[
+                      FTile(
+                        title: Text(l10n.tajweedMushaf),
+                        suffix: FSwitch(
+                          value: settings.tajweedMushaf,
+                          onChange: controller.setTajweedMushaf,
+                        ),
+                      ),
+                      FTile(
+                        title: Text(l10n.tajweedAyahView),
+                        suffix: FSwitch(
+                          value: settings.tajweedAyahView,
+                          onChange: controller.setTajweedAyahView,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 18),
@@ -381,8 +305,9 @@ class _WelcomePage extends ConsumerWidget {
             constraints: const BoxConstraints(maxWidth: 460),
             child: SizedBox(
               width: double.infinity,
-              child: FilledButton(
-                onPressed: onStart,
+              child: FButton(
+                mainAxisSize: MainAxisSize.max,
+                onPress: onStart,
                 child: Text(l10n.gestureGuideStart),
               ),
             ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 
 import '../app/adaptive.dart';
 import '../app/labels.dart';
@@ -61,26 +62,36 @@ class _ColourGuideScreenState extends ConsumerState<ColourGuideScreen>
       title: l10n.colourGuide,
       body: Column(
         children: [
-          TabBar(
-            controller: _tabs,
-            labelColor: scheme.onSurface,
-            unselectedLabelColor: scheme.onSurfaceVariant,
-            labelStyle: const TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 14.5,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: ListenableBuilder(
+              listenable: _tabs,
+              builder: (context, _) => Row(
+                children: [
+                  Expanded(
+                    child: FButton(
+                      variant: _tabs.index == 0
+                          ? FButtonVariant.primary
+                          : FButtonVariant.outline,
+                      size: FButtonSizeVariant.sm,
+                      onPress: () => _tabs.animateTo(0),
+                      child: Text(l10n.guideTabTajweed),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FButton(
+                      variant: _tabs.index == 1
+                          ? FButtonVariant.primary
+                          : FButtonVariant.outline,
+                      size: FButtonSizeVariant.sm,
+                      onPress: () => _tabs.animateTo(1),
+                      child: Text(l10n.grammar),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            unselectedLabelStyle: const TextStyle(
-              fontWeight: FontWeight.w500,
-              fontSize: 14.5,
-            ),
-            indicatorColor: scheme.primary,
-            indicatorWeight: 2.5,
-            indicatorSize: TabBarIndicatorSize.label,
-            dividerColor: Colors.transparent,
-            tabs: [
-              Tab(text: l10n.guideTabTajweed),
-              Tab(text: l10n.grammar),
-            ],
           ),
           Expanded(
             child: TabBarView(

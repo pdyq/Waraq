@@ -1,16 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart'
-    show
-        CupertinoButton,
-        CupertinoListSection,
-        CupertinoListTile,
-        CupertinoSearchTextField;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 
 import '../app/adaptive.dart';
-import '../app/app_icons.dart';
 import '../app/labels.dart';
 import '../app/numerals.dart';
 import '../app/providers.dart';
@@ -122,213 +116,72 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final searchField = useCupertino
-        ? CupertinoSearchTextField(
-            controller: _controller,
-            autofocus: true,
-            placeholder: l10n.searchHint,
-            onChanged: _onChanged,
-            onSubmitted: _submit,
-          )
-        : TextField(
-            controller: _controller,
-            autofocus: true,
-            textInputAction: TextInputAction.search,
-            onChanged: _onChanged,
-            onSubmitted: _submit,
-            decoration: InputDecoration(
-              hintText: l10n.searchHint,
-              border: InputBorder.none,
-            ),
-          );
+    final searchField = FTextField(
+      control: FTextFieldControl.managed(
+        controller: _controller,
+        onChange: (value) => _onChanged(value.text),
+      ),
+      hint: l10n.searchHint,
+      autofocus: true,
+      clearable: (value) => value.text.isNotEmpty,
+      onSubmit: _submit,
+    );
     return AdaptiveScaffold(
       middle: searchField,
-      actions: [
-        if (!useCupertino && _controller.text.isNotEmpty)
-          IconButton(
-            tooltip: l10n.close,
-            onPressed: () {
-              _controller.clear();
-              _run('');
-            },
-            icon: const Icon(AppIcons.clear),
-          ),
-      ],
+      actions: const [],
       body: _buildBody(l10n),
     );
   }
 
+  Widget _sectionTitle(String text) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+        child: Text(
+          text,
+          style: FTheme.of(context).typography.display.xs.copyWith(
+                color: FTheme.of(context).colors.mutedForeground,
+              ),
+        ),
+      );
+
   Widget _buildBody(AppLocalizations l10n) {
+    final theme = FTheme.of(context);
     if (_query.isEmpty) {
       if (_history.isEmpty) {
         return Center(
           child: Text(
             l10n.searchHint,
-            style: Theme.of(context).textTheme.bodySmall,
+            style: theme.typography.body.sm.copyWith(
+              color: theme.colors.mutedForeground,
+            ),
           ),
         );
       }
       return _historyList(l10n);
     }
     if (_searching) {
-      return const Center(
-        child: SizedBox(
-          width: 22,
-          height: 22,
-          child: CircularProgressIndicator(strokeWidth: 2.2),
-        ),
-      );
+      return const Center(child: FCircularProgress());
     }
     if (_hits.isEmpty && _surahs.isEmpty) {
       return Center(child: Text(l10n.noResults));
     }
-    if (useCupertino) return _cupertinoResults(l10n);
     return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
         if (_surahs.isNotEmpty) ...[
-          _SectionHeader(text: l10n.surah),
-          for (final surah in _surahs.take(6))
-            ListTile(
-              leading: CircleAvatar(
-                radius: 15,
-                child: Text(formatNumerals(context, surah.number),
-                    style: const TextStyle(fontSize: 10.5)),
-              ),
-              title: Text(surahDisplayName(context, surah.number)),
-              subtitle: isArabicUi(context)
-                  ? null
-                  : Text(
-                      surah.arabic,
-                      textDirection: TextDirection.rtl,
-                      style: const TextStyle(fontFamily: kArabicFontFamily),
-                    ),
-              onTap: () => _openSurah(surah),
-            ),
-        ],
-        if (_hits.isNotEmpty) ...[
-          _SectionHeader(text: l10n.ayahRange),
-          for (final hit in _hits)
-            ListTile(
-              title: Text(
-                hit.text,
-                textDirection: TextDirection.rtl,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: kArabicFontFamily,
-                  fontSize: 18,
-                  height: 1.7,
-                ),
-              ),
-              subtitle: Text(
-                localizeNumerals(
-                  context,
-                  l10n.ayahWithPage(
-                    hit.ayahKey,
-                    l10n.pageLabel('${hit.page}'),
-                  ),
-                ),
-              ),
-              onTap: () => _open(hit),
-            ),
-        ],
-      ],
-    );
-  }
-
-  Widget _historyList(AppLocalizations l10n) {
-    final repository = ref.read(searchRepositoryProvider);
-    if (useCupertino) {
-      return ListView(
-        children: [
-          CupertinoListSection.insetGrouped(
-            header: Row(
-              children: [
-                const Spacer(),
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 0),
-                  onPressed: () {
-                    repository.clearHistory();
-                    setState(() => _history = const []);
-                  },
-                  child: Text(l10n.clearHistory),
-                ),
-              ],
-            ),
-            children: [
-              for (final query in _history)
-                CupertinoListTile(
-                  leading: const Icon(AppIcons.history),
-                  title: Text(query),
-                  trailing: CupertinoButton(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 0),
-                    onPressed: () {
-                      repository.removeHistory(query);
-                      setState(() => _history = repository.history());
-                    },
-                    child: const Icon(AppIcons.close, size: 18),
-                  ),
-                  onTap: () => _openHistory(query),
-                ),
-            ],
-          ),
-        ],
-      );
-    }
-    return ListView(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 8, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.recentSearches,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        letterSpacing: 0.2,
-                      ),
-                ),
-              ),
-              TextButton(
-                onPressed: () {
-                  repository.clearHistory();
-                  setState(() => _history = const []);
-                },
-                child: Text(l10n.clearHistory),
-              ),
-            ],
-          ),
-        ),
-        for (final query in _history)
-          ListTile(
-            leading: const Icon(AppIcons.history),
-            title: Text(query),
-            trailing: IconButton(
-              tooltip: l10n.close,
-              onPressed: () {
-                repository.removeHistory(query);
-                setState(() => _history = repository.history());
-              },
-              icon: const Icon(AppIcons.close, size: 18),
-            ),
-            onTap: () => _openHistory(query),
-          ),
-      ],
-    );
-  }
-
-  Widget _cupertinoResults(AppLocalizations l10n) {
-    return ListView(
-      children: [
-        if (_surahs.isNotEmpty)
-          CupertinoListSection.insetGrouped(
-            header: Text(l10n.surah),
+          _sectionTitle(l10n.surah),
+          FTileGroup(
+            divider: FItemDivider.indented,
             children: [
               for (final surah in _surahs.take(6))
-                CupertinoListTile(
-                  leading: Text(formatNumerals(context, surah.number)),
+                FTile(
+                  prefix: SizedBox(
+                    width: 28,
+                    child: Center(
+                      child: FBadge(
+                        child: Text(formatNumerals(context, surah.number)),
+                      ),
+                    ),
+                  ),
                   title: Text(surahDisplayName(context, surah.number)),
                   subtitle: isArabicUi(context)
                       ? null
@@ -337,57 +190,91 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                           textDirection: TextDirection.rtl,
                           style: const TextStyle(fontFamily: kArabicFontFamily),
                         ),
-                  onTap: () => _openSurah(surah),
+                  suffix: const Icon(FLucideIcons.chevronRight, size: 18),
+                  onPress: () => _openSurah(surah),
                 ),
             ],
           ),
-        if (_hits.isNotEmpty)
-          CupertinoListSection.insetGrouped(
-            header: Text(l10n.ayahRange),
+        ],
+        if (_hits.isNotEmpty) ...[
+          _sectionTitle(l10n.ayahRange),
+          FTileGroup(
+            divider: FItemDivider.indented,
             children: [
               for (final hit in _hits)
-                CupertinoListTile(
+                FTile(
                   title: Text(
                     hit.text,
                     textDirection: TextDirection.rtl,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontFamily: kArabicFontFamily),
+                    style: const TextStyle(
+                      fontFamily: kArabicFontFamily,
+                      fontSize: 18,
+                      height: 1.7,
+                    ),
                   ),
                   subtitle: Text(
                     localizeNumerals(
                       context,
                       l10n.ayahWithPage(
-                    hit.ayahKey,
-                    l10n.pageLabel('${hit.page}'),
-                  ),
+                        hit.ayahKey,
+                        l10n.pageLabel('${hit.page}'),
+                      ),
                     ),
                   ),
-                  onTap: () => _open(hit),
+                  onPress: () => _open(hit),
                 ),
             ],
           ),
-        const SizedBox(height: 24),
+        ],
+      ],
+    );
+  }
+
+  Widget _historyList(AppLocalizations l10n) {
+    final repository = ref.read(searchRepositoryProvider);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      children: [
+        Row(
+          children: [
+            Expanded(child: _sectionTitle(l10n.recentSearches)),
+            FButton(
+              variant: FButtonVariant.ghost,
+              size: FButtonSizeVariant.sm,
+              mainAxisSize: MainAxisSize.min,
+              onPress: () {
+                repository.clearHistory();
+                setState(() => _history = const []);
+              },
+              child: Text(l10n.clearHistory),
+            ),
+          ],
+        ),
+        FTileGroup(
+          divider: FItemDivider.indented,
+          children: [
+            for (final query in _history)
+              FTile(
+                prefix: const Icon(FLucideIcons.history, size: 18),
+                title: Text(query),
+                suffix: FButton(
+                  variant: FButtonVariant.ghost,
+                  size: FButtonSizeVariant.sm,
+                  mainAxisSize: MainAxisSize.min,
+                  onPress: () {
+                    repository.removeHistory(query);
+                    setState(() => _history = repository.history());
+                  },
+                  child: const Icon(FLucideIcons.x, size: 16),
+                ),
+                onPress: () => _openHistory(query),
+              ),
+          ],
+        ),
       ],
     );
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              letterSpacing: 0.2,
-            ),
-      ),
-    );
-  }
-}
