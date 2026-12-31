@@ -22,7 +22,6 @@ class TransportPill extends ConsumerWidget {
     final controller = ref.watch(audioControllerProvider);
     final settings = ref.watch(settingsProvider);
     final reader = ref.watch(readerProvider);
-    final following = ref.watch(followPlaybackProvider);
     final pageInfo = ref.watch(pageInfoProvider(reader.page));
     final firstKey = pageInfo.firstAyahKey?.split(':');
     final chapter = firstKey != null && firstKey.length == 2
@@ -105,33 +104,6 @@ class TransportPill extends ConsumerWidget {
                     color: color,
                     onTap: active ? () => controller.step(1) : null,
                   ),
-                  if (active && !state.playing && !state.buffering) ...[
-                    const SizedBox(width: 1),
-                    _PillButton(
-                      icon: AppIcons.delete,
-                      label: AppLocalizations.of(context).clearPlayback,
-                      size: 19,
-                      color: color,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        controller.clear();
-                      },
-                    ),
-                  ],
-                  if (active && !following) ...[
-                    const SizedBox(width: 1),
-                    _PillButton(
-                      icon: AppIcons.follow,
-                      label: AppLocalizations.of(context).followRecitation,
-                      size: 19,
-                      color: color,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        ref.read(followPlaybackProvider.notifier).state =
-                            true;
-                      },
-                    ),
-                  ],
                 ],
               ),
             ),

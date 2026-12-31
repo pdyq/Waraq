@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:forui/forui.dart';
 
 import '../app/adaptive.dart';
 import '../app/app_icons.dart';
@@ -360,7 +361,8 @@ class _HifzPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
+    final ftheme = FTheme.of(context);
+    final colors = ftheme.colors;
     final settings = ref.watch(settingsProvider);
     final controller = ref.read(audioControllerProvider);
     final hasRecord = state.chapter != null;
@@ -370,118 +372,156 @@ class _HifzPanel extends ConsumerWidget {
         range.fromAyah == range.toAyah;
     final repeating = range != null && range.repeat;
     final mode = !repeating
-        ? 'off'
-        : (singleAyahRange ? 'ayah' : 'range');
+        ? 0
+        : (singleAyahRange ? 1 : 2);
+    final canRepeatRange = range != null && !singleAyahRange;
     final times = repeating ? range.repeatCount : 3;
-    final canRepeatRange = repeating && !singleAyahRange;
+    final timesCode = times ?? -1;
+    const speeds = [0.75, 1.0, 1.25, 1.5];
+    final speedValue = speeds.firstWhere(
+      (value) => (settings.playbackSpeed - value).abs() < 0.01,
+      orElse: () => 1.0,
+    );
 
-    Widget chip(String label, bool selected, VoidCallback? onTap) {
-      return ChoiceChip(
-        label: Text(label),
-        selected: selected,
-        onSelected: onTap == null ? null : (_) => onTap(),
-        visualDensity: VisualDensity.compact,
-        labelStyle: const TextStyle(fontSize: 12.5),
-      );
-    }
+    final repeatItems = <String, int>{
+      l10n.repeatOff: 0,
+      l10n.repeatAyah: 1,
+      if (canRepeatRange) l10n.repeatRange: 2,
+    };
+    final modeValue = repeatItems.containsValue(mode) ? mode : 0;
+
+    Widget compactSwitch({
+      required IconData icon,
+      required String title,
+      String? subtitle,
+      required bool value,
+      required ValueChanged<bool> onChanged,
+    }) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: Row(
+            children: [
+              Icon(icon, size: 17, color: colors.mutedForeground),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: ftheme.typography.body.sm.copyWith(
+                        fontSize: 14.5,
+                        height: 1.35,
+                        color: colors.foreground,
+                      ),
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle,
+                        style: ftheme.typography.body.xs.copyWith(
+                          fontSize: 11.5,
+                          height: 1.35,
+                          color: colors.mutedForeground,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              FSwitch(value: value, onChange: onChanged),
+            ],
+          ),
+        );
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        color: colors.muted.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(l10n.replayRepeat, style: theme.textTheme.titleSmall),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              chip(l10n.repeatOff, mode == 'off', hasRecord
-                  ? () => controller.clearRepeat()
-                  : null),
-              chip(l10n.repeatAyah, mode == 'ayah', hasRecord
-                  ? () => controller.repeatAyah(times: times)
-                  : null),
-              chip(
-                l10n.repeatRange,
-                mode == 'range',
-                canRepeatRange || (!repeating && range != null && !(range.fromSurah == range.toSurah && range.fromAyah == range.toAyah))
-                    ? () => controller.repeatRange(times: times)
-                    : null,
-              ),
-            ],
+          FSelect<int>(
+            control: FSelectControl<int>.lifted(
+              value: modeValue,
+              onChange: (value) {
+                if (value == null) return;
+                switch (value) {
+                  case 0:
+                    controller.clearRepeat();
+                  case 1:
+                    controller.repeatAyah(times: times);
+                  case 2:
+                    controller.repeatRange(times: times);
+                }
+              },
+            ),
+            items: repeatItems,
+            enabled: hasRecord,
+            label: Text(l10n.replayRepeat),
+            contentConstraints: const FAutoWidthPortalConstraints(maxHeight: 240),
           ),
-          if (mode != 'off') ...[
-            const SizedBox(height: 8),
-            Text(l10n.repeatTimes,
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                )),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
+          if (modeValue != 0) ...[
+            const SizedBox(height: 10),
+            FSelect<int>(
+              control: FSelectControl<int>.lifted(
+                value: timesCode,
+                onChange: (value) {
+                  if (value == null) return;
+                  final selected = value == -1 ? null : value;
+                  if (modeValue == 1) {
+                    controller.repeatAyah(times: selected);
+                  } else {
+                    controller.repeatRange(times: selected);
+                  }
+                },
+              ),
+              items: {
                 for (final option in <int?>[1, 3, 5, 10, null])
-                  chip(
-                    option?.toString() ?? l10n.repeatInfinite,
-                    times == option,
-                    () {
-                      if (mode == 'ayah') {
-                        controller.repeatAyah(times: option);
-                      } else {
-                        controller.repeatRange(times: option);
-                      }
-                    },
-                  ),
-              ],
+                  (option?.toString() ?? l10n.repeatInfinite): option ?? -1,
+              },
+              label: Text(l10n.repeatTimes),
+              contentConstraints: const FAutoWidthPortalConstraints(maxHeight: 240),
             ),
           ],
-          const SizedBox(height: 8),
-          Text(l10n.playbackSpeed,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              )),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              for (final speed in const [0.75, 1.0, 1.25, 1.5])
-                chip(
-                  localizeNumerals(
-                    context,
-                    '${speed == 1.0 ? '1' : speed.toString()}×',
-                  ),
-                  (settings.playbackSpeed - speed).abs() < 0.01,
-                  () {
-                    controller.setSpeed(speed);
-                    ref
-                        .read(settingsProvider.notifier)
-                        .setPlaybackSpeed(speed);
-                  },
-                ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            secondary: Icon(
-              ref.watch(hideTextWhilePlayingProvider)
-                  ? AppIcons.visibilityOff
-                  : AppIcons.visibility,
+          const SizedBox(height: 10),
+          FSelect<double>(
+            control: FSelectControl<double>.lifted(
+              value: speedValue,
+              onChange: (speed) {
+                if (speed == null) return;
+                controller.setSpeed(speed);
+                ref.read(settingsProvider.notifier).setPlaybackSpeed(speed);
+              },
             ),
-            title: Text(l10n.hideText, style: theme.textTheme.bodyMedium),
-            subtitle: Text(l10n.hideTextHint, style: theme.textTheme.bodySmall),
+            items: {
+              for (final speed in speeds)
+                localizeNumerals(
+                  context,
+                  '${speed == 1.0 ? '1' : speed.toString()}×',
+                ): speed,
+            },
+            label: Text(l10n.playbackSpeed),
+            contentConstraints: const FAutoWidthPortalConstraints(maxHeight: 240),
+          ),
+          const SizedBox(height: 8),
+          compactSwitch(
+            icon: ref.watch(hideTextWhilePlayingProvider)
+                ? AppIcons.visibilityOff
+                : AppIcons.visibility,
+            title: l10n.hideText,
+            subtitle: l10n.hideTextHint,
             value: ref.watch(hideTextWhilePlayingProvider),
             onChanged: (value) => ref
                 .read(hideTextWhilePlayingProvider.notifier)
                 .state = value,
+          ),
+          compactSwitch(
+            icon: AppIcons.follow,
+            title: l10n.followRecitation,
+            value: ref.watch(followPlaybackProvider),
+            onChanged: (value) =>
+                ref.read(followPlaybackProvider.notifier).state = value,
           ),
         ],
       ),
