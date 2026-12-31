@@ -56,21 +56,15 @@ FThemeData buildForuiTheme({
     card: scheme.surface,
     border: border,
   );
-  final baseTypography = arabicUi
-      ? FTypography(
-          display: FTypeface(fontFamily: kArabicFontFamily),
-          body: FTypeface(fontFamily: kArabicFontFamily),
-        )
-      : FTypography.inherit(colors: colors, touch: true);
-  // Forui touch typography runs large on phones; scale it down a touch so
-  // list tiles, headers and buttons stay compact and readable.
-  final typography = baseTypography.scale(
-    sizeScalar: arabicUi ? 0.94 : 0.9,
+  final typeface = FTypeface.inherit(
+    colors: colors,
+    touch: true,
+    fontFamily: arabicUi ? kArabicFontFamily : FTypeface.defaultFontFamily,
   );
   return FThemeData(
     colors: colors,
     touch: true,
-    typography: typography,
+    typography: FTypography(display: typeface, body: typeface),
     debugLabel: 'Waraq ${paper?.name ?? 'paper'} ${dark ? 'dark' : 'light'}',
   );
 }

@@ -298,13 +298,5 @@ ThemeData buildWaraqTheme({
       },
     ),
   );
-  if (!arabicUi) {
-    // Forui handles most UI type; legacy Material text (About, sheets, guide)
-    // is still slightly smaller on phones.
-    return theme.copyWith(textTheme: theme.textTheme.apply(fontSizeFactor: 0.92));
-  }
-  // Amiri sets a bit smaller than SF at the same size; nudge Arabic UI up.
-  return theme.copyWith(
-    textTheme: theme.textTheme.apply(fontSizeFactor: 1.08),
-  );
+  return theme;
 }
