@@ -237,9 +237,14 @@ class _QvpPageHandle implements MushafPageHandle {
     final widthFit = (viewport.width * 0.95) / ink.words.width;
     final availHeight =
         (viewport.height - _padTop - _padBottom).clamp(1.0, double.infinity);
-    final heightFit = availHeight / ink.all.height;
+    // Height-limit against a canonical 15-line page, not this page's own ink.
+    // Otherwise an 8-line opening page stays large while a dense 15-line page
+    // shrinks on short landscape spreads, making facing pages disagree.
+    final canonicalHeight = 15.5 * viewport.width * targetStepPerWidth;
+    final heightRatio =
+        canonicalHeight > 0 ? availHeight / canonicalHeight : 1.0;
     var scale = glyphScale < widthFit ? glyphScale : widthFit;
-    if (heightFit < scale) scale = heightFit;
+    if (heightRatio < 1) scale *= heightRatio;
     if (!scale.isFinite || scale <= 0) return;
 
     // The `*View` boxes are in the layout's viewport space; the controller maps
