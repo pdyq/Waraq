@@ -56,12 +56,17 @@ FThemeData buildForuiTheme({
     card: scheme.surface,
     border: border,
   );
-  final typography = arabicUi
+  final baseTypography = arabicUi
       ? FTypography(
           display: FTypeface(fontFamily: kArabicFontFamily),
           body: FTypeface(fontFamily: kArabicFontFamily),
         )
-      : null;
+      : FTypography.inherit(colors: colors, touch: true);
+  // Forui touch typography runs large on phones; scale it down a touch so
+  // list tiles, headers and buttons stay compact and readable.
+  final typography = baseTypography.scale(
+    sizeScalar: arabicUi ? 0.94 : 0.9,
+  );
   return FThemeData(
     colors: colors,
     touch: true,
