@@ -131,8 +131,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const SizedBox(height: 10),
             Row(
               children: [
-                icon(FLucideIcons.hash),
-                const SizedBox(width: 10),
                 for (final style in NumeralStyle.values) ...[
                   Expanded(
                     child: FButton(
@@ -157,120 +155,114 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ]),
           section(l10n.reading, [
-            FTileGroup(
-              divider: FItemDivider.indented,
-              children: [
-                switchTile(
-                  iconData: FLucideIcons.hash,
-                  title: l10n.alwaysShowPageNumber,
-                  value: settings.alwaysShowPageNumber,
-                  onChanged: (v) => ref
-                      .read(settingsProvider.notifier)
-                      .setAlwaysShowPageNumber(v),
-                ),
-                switchTile(
-                  iconData: FLucideIcons.palette,
-                  title: l10n.tajweed,
-                  subtitle: l10n.tajweedHint,
-                  value: settings.tajweedColors,
-                  onChanged: (v) =>
-                      ref.read(settingsProvider.notifier).setTajweedColors(v),
-                ),
-              ],
-            ),
-            if (settings.tajweedColors)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(28, 8, 4, 2),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: theme.colors.muted.withValues(alpha: 0.55),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: theme.colors.border.withValues(alpha: 0.6),
-                    ),
-                  ),
-                  child: Column(
-                    children: [
-                      subOption(
-                        iconData: FLucideIcons.bookOpen,
-                        title: l10n.tajweedMushaf,
-                        value: settings.tajweedMushaf,
-                        onChanged: (v) => ref
-                            .read(settingsProvider.notifier)
-                            .setTajweedMushaf(v),
-                      ),
-                      Divider(
-                        height: 1,
-                        indent: 14,
-                        endIndent: 14,
-                        color: theme.colors.border.withValues(alpha: 0.5),
-                      ),
-                      subOption(
-                        iconData: FLucideIcons.quote,
-                        title: l10n.tajweedAyahView,
-                        value: settings.tajweedAyahView,
-                        onChanged: (v) => ref
-                            .read(settingsProvider.notifier)
-                            .setTajweedAyahView(v),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            const SizedBox(height: 10),
-            FTileGroup(
-              divider: FItemDivider.indented,
-              children: [
-                if (!isArabicUi(context))
+            Builder(
+              builder: (context) {
+                final tiles = <Widget>[
                   switchTile(
-                    iconData: FLucideIcons.languages,
-                    title: l10n.transliteration,
-                    value: settings.showTransliteration,
+                    iconData: FLucideIcons.hash,
+                    title: l10n.alwaysShowPageNumber,
+                    value: settings.alwaysShowPageNumber,
                     onChanged: (v) => ref
                         .read(settingsProvider.notifier)
-                        .setShowTransliteration(v),
+                        .setAlwaysShowPageNumber(v),
                   ),
-                switchTile(
-                  iconData: FLucideIcons.stretchHorizontal,
-                  title: l10n.allowStretching,
-                  subtitle: l10n.allowStretchingHint,
-                  value: settings.allowStretching,
-                  onChanged: (v) => ref
-                      .read(settingsProvider.notifier)
-                      .setAllowStretching(v),
-                ),
-                switchTile(
-                  iconData: FLucideIcons.sun,
-                  title: l10n.keepScreenOn,
-                  subtitle: l10n.keepScreenOnHint,
-                  value: settings.keepScreenOn,
-                  onChanged: (v) => ref
-                      .read(settingsProvider.notifier)
-                      .setKeepScreenOn(v),
-                ),
-                switchTile(
-                  iconData: FLucideIcons.bookOpen,
-                  title: l10n.fancyPageTurn,
-                  subtitle: l10n.fancyPageTurnHint,
-                  value: settings.fancyPageTurn,
-                  onChanged: (v) => ref
-                      .read(settingsProvider.notifier)
-                      .setFancyPageTurn(v),
-                ),
-                FTile(
-                  prefix: icon(FLucideIcons.palette),
-                  title: Text(l10n.colourGuide),
-                  subtitle: Text(l10n.colourGuideSubtitle),
-                  suffix: const Icon(FLucideIcons.chevronRight, size: 18),
-                  onPress: () => context.push('/guide'),
-                ),
-                FTile(
-                  prefix: icon(FLucideIcons.hand),
-                  title: Text(l10n.showGestureHints),
-                  subtitle: Text(l10n.gestureGuideSubtitle),
-                  onPress: () => context.push('/gesture-guide'),
-                ),
-              ],
+                  switchTile(
+                    iconData: FLucideIcons.palette,
+                    title: l10n.tajweed,
+                    subtitle: l10n.tajweedHint,
+                    value: settings.tajweedColors,
+                    onChanged: (v) => ref
+                        .read(settingsProvider.notifier)
+                        .setTajweedColors(v),
+                  ),
+                  if (settings.tajweedColors)
+                    ColoredBox(
+                      color: theme.colors.muted,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 4, 12, 4),
+                        child: Column(
+                          children: [
+                            subOption(
+                              iconData: FLucideIcons.bookOpen,
+                              title: l10n.tajweedMushaf,
+                              value: settings.tajweedMushaf,
+                              onChanged: (v) => ref
+                                  .read(settingsProvider.notifier)
+                                  .setTajweedMushaf(v),
+                            ),
+                            Divider(
+                              height: 1,
+                              indent: 16,
+                              color: theme.colors.border.withValues(alpha: 0.5),
+                            ),
+                            subOption(
+                              iconData: FLucideIcons.quote,
+                              title: l10n.tajweedAyahView,
+                              value: settings.tajweedAyahView,
+                              onChanged: (v) => ref
+                                  .read(settingsProvider.notifier)
+                                  .setTajweedAyahView(v),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (!isArabicUi(context))
+                    switchTile(
+                      iconData: FLucideIcons.languages,
+                      title: l10n.transliteration,
+                      value: settings.showTransliteration,
+                      onChanged: (v) => ref
+                          .read(settingsProvider.notifier)
+                          .setShowTransliteration(v),
+                    ),
+                  switchTile(
+                    iconData: FLucideIcons.stretchHorizontal,
+                    title: l10n.allowStretching,
+                    subtitle: l10n.allowStretchingHint,
+                    value: settings.allowStretching,
+                    onChanged: (v) => ref
+                        .read(settingsProvider.notifier)
+                        .setAllowStretching(v),
+                  ),
+                  switchTile(
+                    iconData: FLucideIcons.sun,
+                    title: l10n.keepScreenOn,
+                    subtitle: l10n.keepScreenOnHint,
+                    value: settings.keepScreenOn,
+                    onChanged: (v) => ref
+                        .read(settingsProvider.notifier)
+                        .setKeepScreenOn(v),
+                  ),
+                  switchTile(
+                    iconData: FLucideIcons.bookOpen,
+                    title: l10n.fancyPageTurn,
+                    subtitle: l10n.fancyPageTurnHint,
+                    value: settings.fancyPageTurn,
+                    onChanged: (v) => ref
+                        .read(settingsProvider.notifier)
+                        .setFancyPageTurn(v),
+                  ),
+                  FTile(
+                    prefix: icon(FLucideIcons.palette),
+                    title: Text(l10n.colourGuide),
+                    subtitle: Text(l10n.colourGuideSubtitle),
+                    suffix: const Icon(FLucideIcons.chevronRight, size: 18),
+                    onPress: () => context.push('/guide'),
+                  ),
+                  FTile(
+                    prefix: icon(FLucideIcons.hand),
+                    title: Text(l10n.showGestureHints),
+                    subtitle: Text(l10n.gestureGuideSubtitle),
+                    onPress: () => context.push('/gesture-guide'),
+                  ),
+                ];
+                return FTileGroup.builder(
+                  count: tiles.length,
+                  divider: FItemDivider.indented,
+                  tileBuilder: (_, index) => tiles[index],
+                );
+              },
             ),
           ]),
           section(l10n.translation, [
@@ -338,31 +330,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   icon: const Icon(FLucideIcons.circleAlert),
                 ),
               ),
-            FTileGroup(
-              children: [
-                FTile(
-                  prefix: icon(FLucideIcons.clock),
-                  title: Text(l10n.autoSync),
-                  subtitle: Text(l10n.autoSyncHint),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                icon(FLucideIcons.refreshCw),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: AdaptiveMenuField<AutoSyncInterval>(
-                    value: settings.autoSyncInterval,
-                    items: AutoSyncInterval.values,
-                    labelOf: (value) => _syncIntervalLabel(l10n, value),
-                    onChanged: (value) => ref
-                        .read(settingsProvider.notifier)
-                        .setAutoSyncInterval(value),
-                  ),
-                ),
-              ],
+            FTileGroup.builder(
+              count: 2,
+              divider: FItemDivider.none,
+              tileBuilder: (_, index) => index == 0
+                  ? FTile(
+                      prefix: icon(FLucideIcons.clock),
+                      title: Text(l10n.autoSync),
+                      subtitle: Text(l10n.autoSyncHint),
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: AdaptiveMenuField<AutoSyncInterval>(
+                        value: settings.autoSyncInterval,
+                        items: AutoSyncInterval.values,
+                        labelOf: (value) => _syncIntervalLabel(l10n, value),
+                        onChanged: (value) => ref
+                            .read(settingsProvider.notifier)
+                            .setAutoSyncInterval(value),
+                      ),
+                    ),
             ),
             const SizedBox(height: 10),
             FButton(

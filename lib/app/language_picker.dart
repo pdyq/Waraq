@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:forui/forui.dart';
 
-import '../l10n/app_localizations.dart';
 import '../l10n/locale_names.dart';
 import 'providers.dart';
 
@@ -14,7 +13,6 @@ class LanguagePickerTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
     final settings = ref.watch(settingsProvider);
     final uiLanguage = normalizeUiLanguage(
       settings.uiLanguage,
@@ -36,7 +34,6 @@ class LanguagePickerTile extends ConsumerWidget {
       items: {for (final code in codes) nativeLanguageName(code): code},
       autoHide: true,
       contentConstraints: const FAutoWidthPortalConstraints(maxHeight: 280),
-      label: Text(l10n.language),
     );
   }
 }

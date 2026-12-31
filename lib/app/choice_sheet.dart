@@ -19,11 +19,14 @@ Future<T?> showChoice<T>(
     side: FLayout.btt,
     useSafeArea: true,
     mainAxisMaxRatio: 0.72,
-    builder: (ctx) => _ChoiceSheet<T>(
-      title: title,
-      values: values,
-      labelOf: labelOf,
-      initialIndex: index,
+    builder: (ctx) => _sheetSurface(
+      ctx,
+      _ChoiceSheet<T>(
+        title: title,
+        values: values,
+        labelOf: labelOf,
+        initialIndex: index,
+      ),
     ),
   );
 }
@@ -42,14 +45,27 @@ Future<Object?> showChoiceAllowingNone<T>(
     side: FLayout.btt,
     useSafeArea: true,
     mainAxisMaxRatio: 0.78,
-    builder: (ctx) => _ChoiceSheet<T>(
-      title: title,
-      values: values,
-      labelOf: labelOf,
-      initialIndex: index,
-      noneLabel: noneLabel,
-      cancelResult: kChoiceCancelled,
+    builder: (ctx) => _sheetSurface(
+      ctx,
+      _ChoiceSheet<T>(
+        title: title,
+        values: values,
+        labelOf: labelOf,
+        initialIndex: index,
+        noneLabel: noneLabel,
+        cancelResult: kChoiceCancelled,
+      ),
     ),
+  );
+}
+
+Widget _sheetSurface(BuildContext context, Widget child) {
+  final theme = FTheme.of(context);
+  return Material(
+    color: theme.colors.background,
+    clipBehavior: Clip.antiAlias,
+    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+    child: child,
   );
 }
 
