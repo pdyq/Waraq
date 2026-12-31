@@ -93,6 +93,22 @@ class SearchRepository {
   }
 
   List<SearchHit> search(String query, {int limit = 100}) {
+    final reference = parseAyahReference(query);
+    if (reference != null) {
+      final rows = db.db.select(
+        'SELECT ayah_key AS key, page, text FROM ayahs '
+        'WHERE surah = ? AND ayah = ? LIMIT 1',
+        [reference.surah, reference.ayah],
+      );
+      return [
+        for (final row in rows)
+          SearchHit(
+            ayahKey: row['key'] as String,
+            page: row['page'] as int,
+            text: row['text'] as String,
+          ),
+      ];
+    }
     final match = ftsQuery(query);
     if (match.isEmpty) return const [];
     final rows = db.db.select(

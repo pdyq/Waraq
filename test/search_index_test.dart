@@ -39,6 +39,12 @@ void main() {
       final basmala = repo.search('بسم الله');
       expect(basmala, isNotEmpty);
 
+      final reference = repo.search('2:255');
+      expect(reference, hasLength(1));
+      expect(reference.first.ayahKey, '2:255');
+      expect(repo.search('2:999'), isEmpty);
+      expect(repo.search('115:1'), isEmpty);
+
       final rahman = repo.search('الرحمن');
       expect(rahman, isNotEmpty);
       expect(rahman.first.ayahKey, matches(RegExp(r'^\d+:\d+$')));

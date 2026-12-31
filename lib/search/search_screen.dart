@@ -174,11 +174,25 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             children: [
               for (final surah in _surahs.take(6))
                 FTile(
-                  prefix: SizedBox(
-                    width: 28,
-                    child: Center(
-                      child: FBadge(
-                        child: Text(formatNumerals(context, surah.number)),
+                  prefix: Container(
+                    width: 32,
+                    height: 32,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: theme.colors.secondary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      formatNumerals(context, surah.number),
+                      textAlign: TextAlign.center,
+                      textHeightBehavior: const TextHeightBehavior(
+                        applyHeightToFirstAscent: false,
+                        applyHeightToLastDescent: false,
+                      ),
+                      style: theme.typography.body.sm.copyWith(
+                        color: theme.colors.secondaryForeground,
+                        fontWeight: FontWeight.w600,
+                        height: 1,
                       ),
                     ),
                   ),

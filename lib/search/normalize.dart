@@ -1,3 +1,16 @@
+final RegExp _ayahReferencePattern =
+    RegExp(r'^\s*(\d{1,3})\s*[:：]\s*(\d{1,3})\s*$');
+
+/// Parses an explicit surah:ayah reference such as `2:255`.
+({int surah, int ayah})? parseAyahReference(String input) {
+  final match = _ayahReferencePattern.firstMatch(input);
+  if (match == null) return null;
+  final surah = int.parse(match.group(1)!);
+  final ayah = int.parse(match.group(2)!);
+  if (surah < 1 || surah > 114 || ayah < 1) return null;
+  return (surah: surah, ayah: ayah);
+}
+
 const String _diacritics =
     '\u0610\u0611\u0612\u0613\u0614\u0615\u0616\u0617\u0618\u0619\u061A'
     '\u064B\u064C\u064D\u064E\u064F\u0650\u0651\u0652\u0653\u0654\u0655'

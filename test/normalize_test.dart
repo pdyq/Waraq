@@ -30,6 +30,24 @@ void main() {
     });
   });
 
+
+  group('parseAyahReference', () {
+    test('parses surah:ayah references', () {
+      expect(parseAyahReference('2:255'), (surah: 2, ayah: 255));
+      expect(parseAyahReference(' 114 : 6 '), (surah: 114, ayah: 6));
+      expect(parseAyahReference('2：255'), (surah: 2, ayah: 255));
+    });
+
+    test('rejects invalid or non-reference input', () {
+      expect(parseAyahReference('2:'), isNull);
+      expect(parseAyahReference('0:1'), isNull);
+      expect(parseAyahReference('115:1'), isNull);
+      expect(parseAyahReference('2:0'), isNull);
+      expect(parseAyahReference('2:255-257'), isNull);
+      expect(parseAyahReference('البقرة'), isNull);
+    });
+  });
+
   group('searchTokens', () {
     test('splits normalized words', () {
       expect(searchTokens('الْحَمْدُ لِلَّهِ'), ['الحمد', 'لله']);
