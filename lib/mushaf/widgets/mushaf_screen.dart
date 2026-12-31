@@ -72,8 +72,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   Timer? _tapTimer;
   bool _fancyTurning = false;
   bool _scrollSettling = false;
-  int _deferredTaps = 0;
-  final Set<int> _settlePointerIds = {};
+  int _tapSeq = 0;
   final Map<int, Offset> _pointerStarts = {};
 
   /// Breathing room between the text block and the chrome bars.
@@ -91,6 +90,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   /// Single tap toggles chrome (after the double-tap window); a second tap
   /// within that window toggles immersive reading instead.
   void _registerPageTap() {
+    _tapSeq++;
     if (_tapTimer != null) {
       _tapTimer!.cancel();
       _tapTimer = null;
@@ -138,10 +138,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   void _onPointerDown(PointerDownEvent event) {
     _pointers[event.pointer] = event.localPosition;
     _pointerStarts[event.pointer] = event.localPosition;
-    if ((_fancyTurning && ref.read(settingsProvider).fancyPageTurn) ||
-        _scrollSettling) {
-      _settlePointerIds.add(event.pointer);
-    }
     if (_pointers.length == 2) {
       final points = _pointers.values.toList(growable: false);
       _pinchStartSpan = (points[0] - points[1]).distance;
@@ -188,7 +184,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   void _finishPointer(int pointer) {
     _pointers.remove(pointer);
     _pointerStarts.remove(pointer);
-    _settlePointerIds.remove(pointer);
     if (_pointers.length >= 2) return;
     _pinchStartSpan = null;
     _pinchTriggered = false;
@@ -205,28 +200,22 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     final start = _pointerStarts[event.pointer];
     final settlingPageTurn =
         _fancyTurning && ref.read(settingsProvider).fancyPageTurn;
-    final startedInSettle = _settlePointerIds.remove(event.pointer);
     if (start != null &&
-        (settlingPageTurn || _scrollSettling || startedInSettle) &&
+        (settlingPageTurn || _scrollSettling) &&
         !_pinchActive &&
         _pointers.length == 1 &&
         (event.localPosition - start).distance <= 14 &&
         !ref.read(readerProvider).highlightMode) {
-      // Remember the tap but wait for the turn/swipe to finish before changing
-      // chrome; resizing the page mid-turn would make the curl jump.
-      _deferredTaps++;
-      if (!settlingPageTurn && !_scrollSettling) _flushDeferredTaps();
+      // While a page turn or swipe settle owns the gesture, the page's own tap
+      // handler cannot receive this tap. Queue it for the end of the frame so
+      // it toggles chrome without double-firing if the page handled it.
+      final seq = _tapSeq;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _tapSeq != seq) return;
+        _registerPageTap();
+      });
     }
     _finishPointer(event.pointer);
-  }
-
-  void _flushDeferredTaps() {
-    if (_fancyTurning || _scrollSettling) return;
-    final count = _deferredTaps;
-    _deferredTaps = 0;
-    for (var i = 0; i < count; i++) {
-      _registerPageTap();
-    }
   }
 
   bool _isOffPage(int page) {
@@ -775,10 +764,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                           .clearAyah();
                                     }
                                   },
-                                  onTurnEnd: (_) {
-                                    _fancyTurning = false;
-                                    _flushDeferredTaps();
-                                  },
+                                  onTurnEnd: (_) => _fancyTurning = false,
                                   onPageChanged: (index) =>
                                       handlePageChanged(
                                         spreadMode
@@ -806,7 +792,6 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                   } else if (notification
                                       is ScrollEndNotification) {
                                     _scrollSettling = false;
-                                    _flushDeferredTaps();
                                   }
                                   return false;
                                 },
