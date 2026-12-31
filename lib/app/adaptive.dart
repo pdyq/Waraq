@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:forui/forui.dart';
 
 /// Whether the platform conventions we follow are Cupertino (iOS/iPadOS/macOS).
-bool get useCupertino => false;
+bool get useCupertino =>
+    defaultTargetPlatform == TargetPlatform.iOS ||
+    defaultTargetPlatform == TargetPlatform.macOS;
 
 /// Whether the system asks apps to reduce motion (accessibility setting).
 bool reduceMotionOf(BuildContext context) =>

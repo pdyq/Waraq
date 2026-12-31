@@ -122,10 +122,16 @@ ColorScheme waraqColorScheme(
     secondary: label,
     onSecondary: dark ? Colors.black : Colors.white,
     surface: surface,
-    onSurface: label,
+    surfaceTint: surface,
+    surfaceContainerLowest: surface,
+    surfaceContainerLow: surface,
+    surfaceContainer: surface,
+    surfaceContainerHigh: surfaceAlt,
     surfaceContainerHighest: surfaceAlt,
+    onSurface: label,
     onSurfaceVariant: secondary,
     outline: surfaceAlt,
+    outlineVariant: surfaceAlt,
   );
 }
 

@@ -18,10 +18,19 @@ FThemeData buildForuiTheme({
   final dark = brightness == Brightness.dark;
   final canvas = paperCanvas(paper, brightness);
   final label = scheme.onSurface;
-  final primary = accent != null ? scheme.primary : label;
+  // Pure white selected buttons/switches glare in dark paper themes. Use a
+  // raised warm-neutral surface with light ink instead; light themes keep ink.
+  final primary = accent != null
+      ? scheme.primary
+      : (dark
+          ? Color.alphaBlend(
+              label.withValues(alpha: 0.16),
+              scheme.surfaceContainerHighest,
+            )
+          : label);
   final onPrimary = accent != null
       ? scheme.onPrimary
-      : (dark ? Colors.black : Colors.white);
+      : (dark ? label : Colors.white);
   final border = Color.alphaBlend(
     label.withValues(alpha: dark ? 0.22 : 0.14),
     canvas,
