@@ -864,9 +864,15 @@ class _PageTurnViewState extends State<PageTurnView>
       releasedAt: _progress.value,
       settlesAt: completes ? 1.0 : 0.0,
     );
+    final remaining = (completes ? 1 - _progress.value : _progress.value)
+        .clamp(0.0, 1.0);
     _progress.duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : widget.duration;
+        : Duration(
+            microseconds: (widget.duration.inMicroseconds *
+                    remaining.clamp(0.3, 1.0))
+                .round(),
+          );
     final settled = completes
         ? _progress.animateTo(1, curve: widget.curve)
         : _progress.animateBack(0, curve: widget.curve);

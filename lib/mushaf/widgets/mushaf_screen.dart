@@ -70,6 +70,8 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   // Hifz veil peek state.
   bool _veilPeeking = false;
   Timer? _tapTimer;
+  bool _fancyTurning = false;
+  final Map<int, Offset> _pointerStarts = {};
 
   /// Breathing room between the text block and the chrome bars.
   static const double _chromeClearance = 8;
@@ -92,7 +94,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       _toggleImmersiveByTap();
       return;
     }
-    _tapTimer = Timer(const Duration(milliseconds: 260), () {
+    _tapTimer = Timer(const Duration(milliseconds: 200), () {
       _tapTimer = null;
       if (!mounted) return;
       if (ref.read(readerProvider).highlightMode) return;
@@ -132,6 +134,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
 
   void _onPointerDown(PointerDownEvent event) {
     _pointers[event.pointer] = event.localPosition;
+    _pointerStarts[event.pointer] = event.localPosition;
     if (_pointers.length == 2) {
       final points = _pointers.values.toList(growable: false);
       _pinchStartSpan = (points[0] - points[1]).distance;
@@ -177,6 +180,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
 
   void _finishPointer(int pointer) {
     _pointers.remove(pointer);
+    _pointerStarts.remove(pointer);
     if (_pointers.length >= 2) return;
     _pinchStartSpan = null;
     _pinchTriggered = false;
@@ -187,6 +191,22 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     _pinchStartPage = null;
     if (saved == null) return;
     if (_isOffPage(saved)) _jumpToPageInstant(saved);
+  }
+
+  void _onPointerUp(PointerUpEvent event) {
+    final start = _pointerStarts[event.pointer];
+    if (start != null &&
+        _fancyTurning &&
+        ref.read(settingsProvider).fancyPageTurn &&
+        !_pinchActive &&
+        _pointers.length == 1 &&
+        (event.localPosition - start).distance <= 14 &&
+        !ref.read(readerProvider).highlightMode) {
+      // The turn view absorbs touches while a sheet settles; still let a tap
+      // in that tail toggle the reader chrome instead of dropping it.
+      _registerPageTap();
+    }
+    _finishPointer(event.pointer);
   }
 
   bool _isOffPage(int page) {
@@ -694,7 +714,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                           behavior: HitTestBehavior.translucent,
                           onPointerDown: _onPointerDown,
                           onPointerMove: _onPointerMove,
-                          onPointerUp: (event) => _finishPointer(event.pointer),
+                          onPointerUp: _onPointerUp,
                           onPointerCancel: (event) =>
                               _finishPointer(event.pointer),
                           child: ValueListenableBuilder<bool>(
@@ -710,8 +730,8 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                   layout: spreadMode
                                       ? const PageTurnLayout.book()
                                       : const PageTurnLayout.single(),
-                                  duration: const Duration(milliseconds: 900),
-                                  curve: Curves.easeInOutCubic,
+                                  duration: const Duration(milliseconds: 650),
+                                  curve: Curves.easeOutCubic,
                                   style: PageTurnStyle(
                                     backgroundColor: palette.paper,
                                     shadowOpacity: 0.55,
@@ -727,6 +747,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                         ),
                                   itemCount: kMadaniPageCount,
                                   onTurnStart: (details) {
+                                    _fancyTurning = true;
                                     if (details.cause == PageTurnCause.drag) {
                                       _disengageFollow();
                                       ref
@@ -734,6 +755,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
                                           .clearAyah();
                                     }
                                   },
+                                  onTurnEnd: (_) => _fancyTurning = false,
                                   onPageChanged: (index) =>
                                       handlePageChanged(
                                         spreadMode
